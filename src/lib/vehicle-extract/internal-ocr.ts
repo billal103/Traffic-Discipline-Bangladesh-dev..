@@ -1,4 +1,4 @@
-import type { VehicleFields } from "./types";
+import type { ExtractResult, FieldConfidence, VehicleFields } from "./types";
 import { EMPTY_VEHICLE_FIELDS } from "./types";
 import { prepareImage } from "./prepare-image";
 
@@ -218,7 +218,7 @@ function collectLines(data: { blocks?: { paragraphs?: { lines?: Line[] }[] }[] |
 export async function extractWithInternalOcr(
   file: File,
   onProgress?: (pct: number) => void
-): Promise<VehicleFields> {
+): Promise<ExtractResult> {
   const blob = await prepareImage(file, 1800);
   const { createWorker } = await import("tesseract.js");
   let stage = 0; // stages share one 0-99% progress bar
@@ -267,5 +267,16 @@ export async function extractWithInternalOcr(
   if (bnPlate) parsed.vehicleRegistration = bnPlate;
   if (!parsed.vehicleType && /পরিবহন/.test(banglaText)) parsed.vehicleType = "Bus";
   const vehicleColor = await guessColor(blob).catch(() => "");
-  return { ...EMPTY_VEHICLE_FIELDS, ...parsed, vehicleColor };
+  const fields = { ...EMPTY_VEHICLE_FIELDS, ...parsed, vehicleColor };
+  // Confidence is a heuristic: a plate with city + class letter + digits
+  // is far more trustworthy than a bare digit group; a colour or keyword
+  // guess is the weakest signal.
+  const plate = fields.vehicleRegistration;
+  const confidence: FieldConfidence = {
+    vehicleType: fields.vehicleType ? 0.55 : 0,
+    vehicleRegistration: !plate ? 0 : /[A-Z]{2,}.*\d{2}-\d{4}/.test(plate) ? 0.8 : 0.55,
+    vehicleColor: fields.vehicleColor ? 0.45 : 0,
+    vehicleOwnerVisibleName: fields.vehicleOwnerVisibleName ? 0.65 : 0,
+  };
+  return { fields, confidence };
 }

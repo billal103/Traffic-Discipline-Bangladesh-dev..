@@ -15,4 +15,11 @@ export const EMPTY_VEHICLE_FIELDS: VehicleFields = {
   vehicleOwnerVisibleName: "",
 };
 
-export type ExtractMethod = "gemini" | "internal";
+export const VEHICLE_FIELD_KEYS = Object.keys(EMPTY_VEHICLE_FIELDS) as (keyof VehicleFields)[];
+
+/** 0-1 per field: how sure the extractor is about that value. */
+export type FieldConfidence = Record<keyof VehicleFields, number>;
+
+export type ExtractResult = { fields: VehicleFields; confidence: FieldConfidence };
+
+export type ExtractSource = "Gemini" | "OCR" | "Gemini + OCR";

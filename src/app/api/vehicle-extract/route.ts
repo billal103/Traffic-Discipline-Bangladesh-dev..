@@ -9,10 +9,19 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_BYTES = 6 * 1024 * 1024;
-// Primary model is configurable; if Google retires it (404) we fall back to
-// the lighter, longer-lived model. Avoid the "-latest" aliases: they point at
-// slow thinking models (30-40s per photo).
-const MODELS = [process.env.GEMINI_MODEL || "gemini-3-flash-preview", "gemini-3.5-flash-lite"];
+// Primary model is configurable. When it is overloaded (503/429), slow, or
+// retired (404) we retry briefly and then fall back to the next model, so
+// one busy model never breaks autofill. Avoid the "-latest" aliases: they
+// point at slow thinking models (30-40s per photo).
+const MODELS = [
+  process.env.GEMINI_MODEL || "gemini-3-flash-preview",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+];
+const RETRYABLE = new Set([429, 500, 502, 503, 504]);
+const ATTEMPTS_PER_MODEL = 2;
+const BUDGET_MS = 50_000;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // Tiny in-memory limiter so an open (anonymous) endpoint can't burn the key.
 const hits = new Map<string, number[]>();
@@ -30,8 +39,10 @@ Extract ONLY what is actually visible. If something is not visible or unreadable
 - vehicleType: one short English label, e.g. Bus, Private Car, Motorcycle, CNG, Truck, Pickup, Microbus, Rickshaw, Ambulance.
 - vehicleRegistration: the number plate exactly as printed, in the usual Bangladeshi form, e.g. "DHAKA METRO GA 12-3456". Transliterate Bangla plate text to English capitals (ঢাকা মেট্রো → DHAKA METRO). If only part is legible, return the legible part.
 - vehicleColor: the main body colour, one plain English word (White, Red, Green, Blue, Black, Yellow, Silver, Grey, Orange...).
-- vehicleOwnerVisibleName: company / operator / transport name painted or printed on the vehicle body (e.g. a bus company name). Not the plate.`;
+- vehicleOwnerVisibleName: company / operator / transport name painted or printed on the vehicle body (e.g. a bus company name). Not the plate.
+- confidence: for each of the four fields, a number from 0 to 1 for how sure you are of what you returned (0 when the field is empty). Be honest and conservative: a blurry or partly hidden plate is below 0.5.`;
 
+const NUM = { type: "NUMBER" };
 const SCHEMA = {
   type: "OBJECT",
   properties: {
@@ -39,8 +50,13 @@ const SCHEMA = {
     vehicleRegistration: { type: "STRING" },
     vehicleColor: { type: "STRING" },
     vehicleOwnerVisibleName: { type: "STRING" },
+    confidence: {
+      type: "OBJECT",
+      properties: { vehicleType: NUM, vehicleRegistration: NUM, vehicleColor: NUM, vehicleOwnerVisibleName: NUM },
+      required: ["vehicleType", "vehicleRegistration", "vehicleColor", "vehicleOwnerVisibleName"],
+    },
   },
-  required: ["vehicleType", "vehicleRegistration", "vehicleColor", "vehicleOwnerVisibleName"],
+  required: ["vehicleType", "vehicleRegistration", "vehicleColor", "vehicleOwnerVisibleName", "confidence"],
 };
 
 export async function POST(req: Request) {
@@ -73,26 +89,41 @@ export async function POST(req: Request) {
     generationConfig: { responseMimeType: "application/json", responseSchema: SCHEMA, temperature: 0 },
   });
 
+  const started = Date.now();
   let res: Response | null = null;
-  for (const model of MODELS) {
-    try {
-      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        body,
-        signal: AbortSignal.timeout(30_000),
-      });
-    } catch {
-      return NextResponse.json({ error: "Could not reach Gemini. Please try again." }, { status: 502 });
+  let lastStatus = 0;
+  outer: for (const model of MODELS) {
+    for (let attempt = 0; attempt < ATTEMPTS_PER_MODEL; attempt++) {
+      if (Date.now() - started > BUDGET_MS) break outer;
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          body,
+          signal: AbortSignal.timeout(15_000),
+        });
+        lastStatus = r.status;
+        if (r.ok) {
+          res = r;
+          break outer;
+        }
+        const errBody = await r.json().catch(() => null);
+        console.error("[vehicle-extract]", model, r.status, errBody?.error?.message);
+        if (r.status === 404) continue outer; // model gone: next model
+        if (!RETRYABLE.has(r.status)) break outer; // 400/401/403: retrying won't help
+        await sleep(700 * (attempt + 1)); // overloaded: brief backoff, retry
+      } catch (e) {
+        console.error("[vehicle-extract]", model, "network/timeout", e instanceof Error ? e.message : e);
+        lastStatus = 504;
+        continue outer; // slow/unreachable model: switch models instead of waiting again
+      }
     }
-    if (res.status !== 404) break;
   }
-  if (!res) return NextResponse.json({ error: "Could not reach Gemini." }, { status: 502 });
-
-  if (!res.ok) {
-    const body = await res.json().catch(() => null);
-    console.error("[vehicle-extract] Gemini error", res.status, body?.error?.message);
-    return NextResponse.json({ error: `Gemini returned an error (${res.status}).` }, { status: 502 });
+  if (!res) {
+    return NextResponse.json(
+      { error: lastStatus === 503 || lastStatus === 429 ? "Gemini is busy right now." : `Gemini returned an error (${lastStatus || "no response"}).` },
+      { status: 502 }
+    );
   }
 
   const json = await res.json();
@@ -107,12 +138,24 @@ export async function POST(req: Request) {
   }
 
   const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const conf = (v: unknown, hasValue: boolean) => {
+    const n = typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.7;
+    return hasValue ? n : 0;
+  };
+  const c = (parsed.confidence ?? {}) as Record<string, unknown>;
+  const fields = {
+    vehicleType: s(parsed.vehicleType, 60),
+    vehicleRegistration: s(parsed.vehicleRegistration, 40).toUpperCase(),
+    vehicleColor: s(parsed.vehicleColor, 30),
+    vehicleOwnerVisibleName: s(parsed.vehicleOwnerVisibleName, 80),
+  };
   return NextResponse.json({
-    fields: {
-      vehicleType: s(parsed.vehicleType, 60),
-      vehicleRegistration: s(parsed.vehicleRegistration, 40).toUpperCase(),
-      vehicleColor: s(parsed.vehicleColor, 30),
-      vehicleOwnerVisibleName: s(parsed.vehicleOwnerVisibleName, 80),
+    fields,
+    confidence: {
+      vehicleType: conf(c.vehicleType, !!fields.vehicleType),
+      vehicleRegistration: conf(c.vehicleRegistration, !!fields.vehicleRegistration),
+      vehicleColor: conf(c.vehicleColor, !!fields.vehicleColor),
+      vehicleOwnerVisibleName: conf(c.vehicleOwnerVisibleName, !!fields.vehicleOwnerVisibleName),
     },
   });
 }

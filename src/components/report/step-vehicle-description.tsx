@@ -7,13 +7,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { ReportDraft } from "@/lib/types";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { Button } from "@/components/ui/button";
-import { Info, Loader2, ScanText, Sparkles } from "lucide-react";
-import { useMemo, useState } from "react";
-import type { ExtractMethod, VehicleFields } from "@/lib/vehicle-extract/types";
-import { extractWithGemini } from "@/lib/vehicle-extract/gemini-client";
-import { extractWithInternalOcr } from "@/lib/vehicle-extract/internal-ocr";
+import { Info, Loader2, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { VEHICLE_FIELD_KEYS, type VehicleFields } from "@/lib/vehicle-extract/types";
+import { extractBest } from "@/lib/vehicle-extract/auto";
 
-const FIELD_KEYS: (keyof VehicleFields)[] = ["vehicleType", "vehicleRegistration", "vehicleColor", "vehicleOwnerVisibleName"];
+// Photos already scanned automatically, so going Back/Next through the
+// wizard doesn't re-run (and re-bill) Gemini every time.
+const AUTO_SCANNED = new WeakSet<File>();
 
 export function StepVehicle({
   draft,
@@ -26,50 +27,67 @@ export function StepVehicle({
   const r = t.report;
   const images = useMemo(() => draft.files.filter((f) => f.type.startsWith("image/")), [draft.files]);
   const [photoIdx, setPhotoIdx] = useState(0);
-  const [busy, setBusy] = useState<ExtractMethod | null>(null);
+  const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [message, setMessage] = useState<{ kind: "ok" | "info" | "error"; text: string } | null>(null);
 
-  const fieldLabels: Record<keyof VehicleFields, string> = {
-    vehicleType: r.vehicleTypeLabel,
-    vehicleRegistration: r.vehicleRegLabel,
-    vehicleColor: r.vehicleColorLabel,
-    vehicleOwnerVisibleName: r.vehicleOwnerLabel,
-  };
+  // Always read the latest draft/onChange from async code.
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const rRef = useRef(r);
+  rRef.current = r;
 
-  async function run(method: ExtractMethod) {
-    const file = images[Math.min(photoIdx, images.length - 1)];
-    if (!file) return;
-    setBusy(method);
+  const run = useCallback(async (file: File, opts: { onlyEmpty: boolean }) => {
+    const labels: Record<keyof VehicleFields, string> = {
+      vehicleType: rRef.current.vehicleTypeLabel,
+      vehicleRegistration: rRef.current.vehicleRegLabel,
+      vehicleColor: rRef.current.vehicleColorLabel,
+      vehicleOwnerVisibleName: rRef.current.vehicleOwnerLabel,
+    };
+    setBusy(true);
     setProgress(null);
     setMessage(null);
     try {
-      const result =
-        method === "gemini"
-          ? await extractWithGemini(file)
-          : await extractWithInternalOcr(file, setProgress);
+      const out = await extractBest(file, setProgress);
+      const cur = draftRef.current;
       const patch: Partial<ReportDraft> = {};
       const filled: string[] = [];
-      for (const k of FIELD_KEYS) {
-        const v = result[k]?.trim();
-        if (v) {
-          patch[k] = v;
-          filled.push(fieldLabels[k]);
-        }
+      for (const k of VEHICLE_FIELD_KEYS) {
+        const v = out.fields[k]?.trim();
+        if (!v) continue;
+        // Automatic run never overwrites what the reporter already typed.
+        if (opts.onlyEmpty && cur[k]?.trim()) continue;
+        patch[k] = v;
+        filled.push(`${labels[k]} (${out.sources[k]})`);
       }
-      if (filled.length === 0) {
-        setMessage({ kind: "info", text: r.autofillNothing });
+      const notes: string[] = [];
+      if (out.errors.gemini) notes.push(rRef.current.autofillGeminiDown);
+      if (out.errors.ocr) notes.push(rRef.current.autofillOcrDown);
+      if (filled.length > 0) {
+        onChangeRef.current(patch);
+        setMessage({ kind: "ok", text: [rRef.current.autofillDone.replace("{fields}", filled.join(", ")), ...notes].join(" ") });
+      } else if (out.errors.gemini && out.errors.ocr) {
+        setMessage({ kind: "error", text: `${rRef.current.autofillFailed}: ${out.errors.gemini}` });
       } else {
-        onChange(patch);
-        setMessage({ kind: "ok", text: r.autofillDone.replace("{fields}", filled.join(", ")) });
+        setMessage({ kind: "info", text: [rRef.current.autofillNothing, ...notes].join(" ") });
       }
     } catch (e) {
-      setMessage({ kind: "error", text: `${r.autofillFailed}: ${e instanceof Error ? e.message : "unknown error"}` });
+      setMessage({ kind: "error", text: `${rRef.current.autofillFailed}: ${e instanceof Error ? e.message : "unknown error"}` });
     } finally {
-      setBusy(null);
+      setBusy(false);
       setProgress(null);
     }
-  }
+  }, []);
+
+  // Automatic: as soon as this step opens with a photo, read it once.
+  useEffect(() => {
+    const file = images[0];
+    if (!file || AUTO_SCANNED.has(file)) return;
+    AUTO_SCANNED.add(file);
+    void run(file, { onlyEmpty: true });
+  }, [images, run]);
 
   return (
     <div className="space-y-4">
@@ -87,35 +105,34 @@ export function StepVehicle({
             <p className="text-sm text-muted-foreground">{r.autofillNoPhoto}</p>
           ) : (
             <>
-              {images.length > 1 && (
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="text-muted-foreground">{r.autofillPhotoLabel}:</span>
+              <div className="flex flex-wrap items-center gap-2">
+                {images.length > 1 && (
                   <select
+                    aria-label={r.autofillPhotoLabel}
                     className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                     value={photoIdx}
                     onChange={(e) => setPhotoIdx(Number(e.target.value))}
-                    disabled={busy !== null}
+                    disabled={busy}
                   >
                     {images.map((f, i) => (
                       <option key={i} value={i}>{f.name}</option>
                     ))}
                   </select>
-                </div>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" disabled={busy !== null} onClick={() => run("gemini")}>
-                  {busy === "gemini" ? <Loader2 className="animate-spin" /> : <Sparkles />}
-                  {r.autofillGemini}
-                </Button>
-                <Button type="button" variant="outline" disabled={busy !== null} onClick={() => run("internal")}>
-                  {busy === "internal" ? <Loader2 className="animate-spin" /> : <ScanText />}
-                  {r.autofillInternal}
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => run(images[Math.min(photoIdx, images.length - 1)], { onlyEmpty: false })}
+                >
+                  {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                  {r.autofillRescan}
                 </Button>
               </div>
               {busy && (
                 <p className="text-xs text-muted-foreground" role="status">
                   {r.autofillWorking}
-                  {busy === "internal" && progress !== null ? ` ${progress}%` : ""}
+                  {progress !== null ? ` ${progress}%` : ""}
                 </p>
               )}
               {message && (
@@ -126,7 +143,7 @@ export function StepVehicle({
                   {message.text}
                 </p>
               )}
-              <p className="text-xs text-muted-foreground">{r.autofillGeminiNote}</p>
+              <p className="text-xs text-muted-foreground">{r.autofillAutoNote}</p>
             </>
           )}
         </CardContent>
