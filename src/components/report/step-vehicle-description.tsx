@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { ReportDraft } from "@/lib/types";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { Button } from "@/components/ui/button";
-import { Check, Info, Loader2, Sparkles } from "lucide-react";
+import { Check, Info, Loader2, Maximize2, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { VEHICLE_FIELD_KEYS, type VehicleFields } from "@/lib/vehicle-extract/types";
@@ -34,6 +34,7 @@ export function StepVehicle({
   const [message, setMessage] = useState<{ kind: "ok" | "info" | "error"; text: string } | null>(null);
   const [stage, setStage] = useState(0);
   const [scanDone, setScanDone] = useState(false);
+  const [lightbox, setLightbox] = useState(false);
   const [autoKeys, setAutoKeys] = useState<Set<keyof VehicleFields>>(new Set());
   const [flash, setFlash] = useState(0);
   const typeTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -51,6 +52,13 @@ export function StepVehicle({
   const STAGES = bn
     ? ["ছবি বিশ্লেষণ", "গাড়ির ধরন", "নম্বর প্লেট", "রং ও কোম্পানি"]
     : ["Analysing photo", "Vehicle type", "Number plate", "Colour & company"];
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setLightbox(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightbox]);
 
   // Cycle the checklist while a scan is running.
   useEffect(() => {
@@ -145,119 +153,187 @@ export function StepVehicle({
     void run(file, { onlyEmpty: true });
   }, [images, run]);
 
-  return (
+  const progressPct = busy ? Math.min(94, (stage + 1) * 22 + Math.round((progress ?? 0) * 0.12)) : scanDone ? 100 : 0;
+
+  const fieldsBlock = (
     <div className="space-y-4">
-      <div className="flex items-start gap-2 rounded-lg bg-secondary/60 p-3 text-sm text-muted-foreground">
-        <Info className="mt-0.5 h-4 w-4 shrink-0" />
-        {r.vehicleOptionalNote}
-      </div>
-      <Card>
-        <CardContent className="space-y-3 p-4">
-          <p className="flex items-center gap-2 text-sm font-semibold">
-            <Sparkles className="h-4 w-4 text-primary" />
-            {r.autofillTitle}
-          </p>
-          {images.length === 0 ? (
+          <div className="space-y-2">
+            <Label htmlFor="vehicleType" className="flex items-center gap-2">{r.vehicleTypeLabel}{autoKeys.has("vehicleType") && <span className="anim-pop inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"><Sparkles className="h-2.5 w-2.5" /> {bn ? "অটো" : "Auto"}</span>}</Label>
+            <Input key={autoKeys.has("vehicleType") ? `f${flash}` : "plain"} id="vehicleType" placeholder={r.vehicleTypePlaceholder} value={draft.vehicleType} className={cn(busy && !draft.vehicleType && "scan-shimmer", autoKeys.has("vehicleType") && "field-flash")} onChange={(e) => { setAutoKeys((prev) => { const n = new Set(prev); n.delete("vehicleType"); return n; }); onChange({ vehicleType: e.target.value }); }} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="vehicleRegistration" className="flex items-center gap-2">{r.vehicleRegLabel}{autoKeys.has("vehicleRegistration") && <span className="anim-pop inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"><Sparkles className="h-2.5 w-2.5" /> {bn ? "অটো" : "Auto"}</span>}</Label>
+            <Input key={autoKeys.has("vehicleRegistration") ? `f${flash}` : "plain"} id="vehicleRegistration" placeholder={r.vehicleRegPlaceholder} value={draft.vehicleRegistration} className={cn(busy && !draft.vehicleRegistration && "scan-shimmer", autoKeys.has("vehicleRegistration") && "field-flash")} onChange={(e) => { setAutoKeys((prev) => { const n = new Set(prev); n.delete("vehicleRegistration"); return n; }); onChange({ vehicleRegistration: e.target.value }); }} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="vehicleColor" className="flex items-center gap-2">{r.vehicleColorLabel}{autoKeys.has("vehicleColor") && <span className="anim-pop inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"><Sparkles className="h-2.5 w-2.5" /> {bn ? "অটো" : "Auto"}</span>}</Label>
+            <Input key={autoKeys.has("vehicleColor") ? `f${flash}` : "plain"} id="vehicleColor" placeholder={r.vehicleColorPlaceholder} value={draft.vehicleColor} className={cn(busy && !draft.vehicleColor && "scan-shimmer", autoKeys.has("vehicleColor") && "field-flash")} onChange={(e) => { setAutoKeys((prev) => { const n = new Set(prev); n.delete("vehicleColor"); return n; }); onChange({ vehicleColor: e.target.value }); }} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="vehicleOwnerVisibleName" className="flex items-center gap-2">{r.vehicleOwnerLabel}{autoKeys.has("vehicleOwnerVisibleName") && <span className="anim-pop inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"><Sparkles className="h-2.5 w-2.5" /> {bn ? "অটো" : "Auto"}</span>}</Label>
+            <Input key={autoKeys.has("vehicleOwnerVisibleName") ? `f${flash}` : "plain"} id="vehicleOwnerVisibleName" placeholder={r.vehicleOwnerPlaceholder} value={draft.vehicleOwnerVisibleName} className={cn(busy && !draft.vehicleOwnerVisibleName && "scan-shimmer", autoKeys.has("vehicleOwnerVisibleName") && "field-flash")} onChange={(e) => { setAutoKeys((prev) => { const n = new Set(prev); n.delete("vehicleOwnerVisibleName"); return n; }); onChange({ vehicleOwnerVisibleName: e.target.value }); }} />
+          </div>
+    </div>
+  );
+
+  const note = (
+    <div className="flex items-start gap-2 rounded-lg bg-secondary/60 p-3 text-sm text-muted-foreground">
+      <Info className="mt-0.5 h-4 w-4 shrink-0" />
+      {r.vehicleOptionalNote}
+    </div>
+  );
+
+  if (!scanUrl) {
+    return (
+      <div className="space-y-4">
+        {note}
+        <Card>
+          <CardContent className="space-y-2 p-4">
+            <p className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="h-4 w-4 text-primary" />{r.autofillTitle}</p>
             <p className="text-sm text-muted-foreground">{r.autofillNoPhoto}</p>
-          ) : (
+          </CardContent>
+        </Card>
+        <div className="grid gap-4 sm:grid-cols-2">{fieldsBlock.props.children}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-6 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
+      {/* Left: the photo being read, so the reporter can cross-check against the fields */}
+      <aside className="space-y-3 md:sticky md:top-24 md:self-start">
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-semibold">{bn ? "আপনার ছবি" : "Your photo"}</p>
+          <span className="text-xs text-muted-foreground">{bn ? "মিলিয়ে দেখুন" : "Cross-check"}</span>
+        </div>
+
+        <div className={cn("scan-frame group relative aspect-[4/3] w-full bg-neutral-900", busy && "is-scanning")}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={scanUrl} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-xl" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={scanUrl} alt={scanFile?.name ?? ""} className={cn("relative h-full w-full object-contain transition-all duration-700", busy && "scale-[1.03] brightness-[.7] saturate-50")} />
+
+          {busy && (
             <>
-              <div className="flex flex-wrap items-center gap-2">
-                {images.length > 1 && (
-                  <select
-                    aria-label={r.autofillPhotoLabel}
-                    className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-                    value={photoIdx}
-                    onChange={(e) => setPhotoIdx(Number(e.target.value))}
-                    disabled={busy}
-                  >
-                    {images.map((f, i) => (
-                      <option key={i} value={i}>{f.name}</option>
-                    ))}
-                  </select>
-                )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => run(images[Math.min(photoIdx, images.length - 1)], { onlyEmpty: false })}
-                >
-                  {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
-                  {r.autofillRescan}
-                </Button>
-              </div>
-              {scanUrl && (
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
-                  <div className={cn("scan-frame h-40 w-full shrink-0 bg-muted sm:w-56", busy && "is-scanning")}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={scanUrl} alt="" className={cn("h-full w-full object-cover transition-all duration-500", busy && "scale-105 brightness-75")} />
-                    {busy && (
-                      <>
-                        <span className="scan-grid" aria-hidden="true" />
-                        <span className="scan-line" aria-hidden="true" />
-                        <span className="scan-corner tl" aria-hidden="true" />
-                        <span className="scan-corner tr" aria-hidden="true" />
-                        <span className="scan-corner bl" aria-hidden="true" />
-                        <span className="scan-corner br" aria-hidden="true" />
-                      </>
-                    )}
-                    {!busy && scanDone && (
-                      <span className="anim-pop absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-success text-white shadow">
-                        <Check className="h-4 w-4" strokeWidth={3} />
-                      </span>
-                    )}
-                  </div>
-                  <ul className="flex flex-1 flex-col justify-center gap-2 text-sm" aria-label={r.autofillWorking}>
-                    {STAGES.map((label, i) => {
-                      const done = !busy ? scanDone : i < stage;
-                      const active = busy && i === stage;
-                      return (
-                        <li key={label} className={cn("flex items-center gap-2.5 transition-colors duration-300", done ? "text-foreground" : active ? "font-medium text-primary" : "text-muted-foreground/60")}>
-                          <span className={cn("flex h-5 w-5 items-center justify-center rounded-full border text-[10px] transition-all duration-300", done ? "border-success bg-success text-white" : active ? "border-primary" : "border-border")}>
-                            {done ? <Check className="h-3 w-3" strokeWidth={3} /> : active ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-                          </span>
-                          {label}
-                        </li>
-                      );
-                    })}
-                    {busy && (
-                      <li role="status" className="mt-1 text-xs text-muted-foreground">
-                        {r.autofillWorking}{progress !== null ? ` ${progress}%` : ""}
-                      </li>
-                    )}
-                  </ul>
-                </div>
-              )}
-              {message && (
-                <p
-                  role={message.kind === "error" ? "alert" : "status"}
-                  className={message.kind === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
-                >
-                  {message.text}
-                </p>
-              )}
-              <p className="text-xs text-muted-foreground">{r.autofillAutoNote}</p>
+              <span className="scan-vignette" aria-hidden="true" />
+              <span className="scan-grid" aria-hidden="true" />
+              <span className="scan-line" aria-hidden="true" />
+              <span className="scan-corner tl" aria-hidden="true" />
+              <span className="scan-corner tr" aria-hidden="true" />
+              <span className="scan-corner bl" aria-hidden="true" />
+              <span className="scan-corner br" aria-hidden="true" />
+              <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-white backdrop-blur">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" /> {bn ? "স্ক্যান চলছে" : "Scanning"}
+              </span>
+              <span className="absolute inset-x-3 bottom-3 rounded-lg bg-black/55 px-3 py-2 text-xs font-medium text-white backdrop-blur">
+                <span className="flex items-center justify-between">
+                  <span className="truncate">{STAGES[Math.min(stage, STAGES.length - 1)]}…</span>
+                  <span className="tabular-nums">{progressPct}%</span>
+                </span>
+                <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/20">
+                  <span className="block h-full rounded-full bg-primary transition-[width] duration-700 ease-out" style={{ width: `${progressPct}%` }} />
+                </span>
+              </span>
             </>
           )}
-        </CardContent>
-      </Card>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="vehicleType" className="flex items-center gap-2">{r.vehicleTypeLabel}{autoKeys.has("vehicleType") && <span className="anim-pop inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"><Sparkles className="h-2.5 w-2.5" /> {bn ? "অটো" : "Auto"}</span>}</Label>
-          <Input key={autoKeys.has("vehicleType") ? `f${flash}` : "plain"} id="vehicleType" placeholder={r.vehicleTypePlaceholder} value={draft.vehicleType} className={cn(busy && !draft.vehicleType && "scan-shimmer", autoKeys.has("vehicleType") && "field-flash")} onChange={(e) => { setAutoKeys((prev) => { const n = new Set(prev); n.delete("vehicleType"); return n; }); onChange({ vehicleType: e.target.value }); }} />
+
+          {!busy && scanDone && (
+            <span className="anim-pop absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-success px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-white shadow">
+              <Check className="h-3 w-3" strokeWidth={3} /> {bn ? "স্ক্যান সম্পন্ন" : "Scan complete"}
+            </span>
+          )}
+          {!busy && draft.vehicleRegistration && (
+            <span className="anim-pop absolute inset-x-3 bottom-3 mx-auto w-fit max-w-full truncate rounded-md border-2 border-neutral-800 bg-white px-3 py-1 font-mono text-xs font-bold tracking-wide text-neutral-900 shadow-lg" title={draft.vehicleRegistration}>
+              {draft.vehicleRegistration}
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setLightbox(true)}
+            aria-label={bn ? "ছবি বড় করুন" : "Enlarge photo"}
+            className="press absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur transition-opacity hover:bg-black/75 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+          >
+            <Maximize2 className="h-4 w-4" />
+          </button>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="vehicleRegistration" className="flex items-center gap-2">{r.vehicleRegLabel}{autoKeys.has("vehicleRegistration") && <span className="anim-pop inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"><Sparkles className="h-2.5 w-2.5" /> {bn ? "অটো" : "Auto"}</span>}</Label>
-          <Input key={autoKeys.has("vehicleRegistration") ? `f${flash}` : "plain"} id="vehicleRegistration" placeholder={r.vehicleRegPlaceholder} value={draft.vehicleRegistration} className={cn(busy && !draft.vehicleRegistration && "scan-shimmer", autoKeys.has("vehicleRegistration") && "field-flash")} onChange={(e) => { setAutoKeys((prev) => { const n = new Set(prev); n.delete("vehicleRegistration"); return n; }); onChange({ vehicleRegistration: e.target.value }); }} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="vehicleColor" className="flex items-center gap-2">{r.vehicleColorLabel}{autoKeys.has("vehicleColor") && <span className="anim-pop inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"><Sparkles className="h-2.5 w-2.5" /> {bn ? "অটো" : "Auto"}</span>}</Label>
-          <Input key={autoKeys.has("vehicleColor") ? `f${flash}` : "plain"} id="vehicleColor" placeholder={r.vehicleColorPlaceholder} value={draft.vehicleColor} className={cn(busy && !draft.vehicleColor && "scan-shimmer", autoKeys.has("vehicleColor") && "field-flash")} onChange={(e) => { setAutoKeys((prev) => { const n = new Set(prev); n.delete("vehicleColor"); return n; }); onChange({ vehicleColor: e.target.value }); }} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="vehicleOwnerVisibleName" className="flex items-center gap-2">{r.vehicleOwnerLabel}{autoKeys.has("vehicleOwnerVisibleName") && <span className="anim-pop inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"><Sparkles className="h-2.5 w-2.5" /> {bn ? "অটো" : "Auto"}</span>}</Label>
-          <Input key={autoKeys.has("vehicleOwnerVisibleName") ? `f${flash}` : "plain"} id="vehicleOwnerVisibleName" placeholder={r.vehicleOwnerPlaceholder} value={draft.vehicleOwnerVisibleName} className={cn(busy && !draft.vehicleOwnerVisibleName && "scan-shimmer", autoKeys.has("vehicleOwnerVisibleName") && "field-flash")} onChange={(e) => { setAutoKeys((prev) => { const n = new Set(prev); n.delete("vehicleOwnerVisibleName"); return n; }); onChange({ vehicleOwnerVisibleName: e.target.value }); }} />
-        </div>
+
+        {images.length > 1 && (
+          <div className="flex gap-2 overflow-x-auto pb-1" role="listbox" aria-label={r.autofillPhotoLabel}>
+            {images.map((f, i) => (
+              <button
+                key={i}
+                type="button"
+                role="option"
+                aria-selected={i === photoIdx}
+                disabled={busy}
+                onClick={() => setPhotoIdx(i)}
+                className={cn("press h-12 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-muted text-[9px] transition-all", i === photoIdx ? "border-primary" : "border-transparent opacity-70 hover:opacity-100")}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={URL.createObjectURL(f)} alt={f.name} className="h-full w-full object-cover" onLoad={(e) => URL.revokeObjectURL((e.target as HTMLImageElement).src)} />
+              </button>
+            ))}
+          </div>
+        )}
+
+        <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={() => run(images[Math.min(photoIdx, images.length - 1)], { onlyEmpty: false })}>
+          {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
+          {r.autofillRescan}
+        </Button>
+        <p className="text-[11px] leading-relaxed text-muted-foreground">{r.autofillAutoNote}</p>
+      </aside>
+
+      {/* Right: status and fields */}
+      <div className="min-w-0 space-y-5">
+        {note}
+
+        <ul className="space-y-2 rounded-xl border bg-card p-4 text-sm" aria-label={r.autofillTitle}>
+          {STAGES.map((label, i) => {
+            const done = !busy ? scanDone : i < stage;
+            const active = busy && i === stage;
+            return (
+              <li key={label} className={cn("flex items-center gap-2.5 transition-colors duration-300", done ? "text-foreground" : active ? "font-medium text-primary" : "text-muted-foreground/60")}>
+                <span className={cn("flex h-5 w-5 items-center justify-center rounded-full border text-[10px] transition-all duration-300", done ? "border-success bg-success text-white" : active ? "border-primary" : "border-border")}>
+                  {done ? <Check className="h-3 w-3" strokeWidth={3} /> : active ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+                </span>
+                {label}
+              </li>
+            );
+          })}
+          {message && (
+            <li
+              role={message.kind === "error" ? "alert" : "status"}
+              className={cn("mt-1 border-t pt-2.5 text-xs", message.kind === "error" ? "text-destructive" : "text-muted-foreground")}
+            >
+              {message.text}
+            </li>
+          )}
+          {busy && (
+            <li role="status" className="text-xs text-muted-foreground">
+              {r.autofillWorking}{progress !== null ? ` ${progress}%` : ""}
+            </li>
+          )}
+        </ul>
+
+        {fieldsBlock}
       </div>
+
+      {lightbox && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={bn ? "ছবি" : "Photo preview"}
+          className="fixed inset-0 z-[100] flex animate-fade-in items-center justify-center bg-black/85 p-4"
+          onClick={() => setLightbox(false)}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={scanUrl} alt={scanFile?.name ?? ""} className="max-h-full max-w-full animate-scale-in rounded-lg object-contain shadow-2xl" />
+          <button type="button" aria-label="Close" className="press absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25" onClick={() => setLightbox(false)}>
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
