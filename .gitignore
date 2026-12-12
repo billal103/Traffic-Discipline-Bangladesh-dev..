@@ -1,0 +1,25 @@
+# dependencies
+node_modules
+
+# next.js
+.next
+next-env.d.ts
+
+# production
+dist
+build
+
+# testing
+coverage
+
+# env — never commit real secrets. Only .env.example is tracked.
+.env*
+!.env.example
+
+# misc
+*.log
+*.tsbuildinfo
+.DS_Store
+.vercel
+.idea
+.vscode
