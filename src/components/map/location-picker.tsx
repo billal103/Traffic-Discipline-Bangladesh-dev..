@@ -54,6 +54,9 @@ export function LocationPicker({
   const loc = t.report.location;
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState<string | null>(null);
+  // Result of the automatic "where am I" attempt made when this step opens.
+  const [autoState, setAutoState] = useState<"idle" | "detecting" | "found" | "failed">("idle");
+  const autoTried = useRef(false);
 
   const [suggestions, setSuggestions] = useState<GeoResult[]>([]);
   const [open, setOpen] = useState(false);
@@ -123,6 +126,16 @@ export function LocationPicker({
       if (reverseTimer.current) clearTimeout(reverseTimer.current);
     };
   }, [latitude, longitude, applyAddress]);
+
+  // ── First visit to this step with no pin yet: ask the browser for the
+  //    reporter's current location straight away (once). Going Back/Next
+  //    keeps the pin they already have.
+  useEffect(() => {
+    if (autoTried.current) return;
+    autoTried.current = true;
+    if (latitude == null || longitude == null) void useMyLocation(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ── Close the suggestion list on an outside click ────────────────────
   useEffect(() => {
@@ -195,8 +208,44 @@ export function LocationPicker({
     });
   }
 
-  async function useMyLocation() {
+  async function useMyLocation(auto = false) {
     setLocateError(null);
+
+    // Automatic attempt: fail quietly (a gentle hint, never a red error) so
+    // the reporter can simply drop the pin if location isn't available.
+    if (auto) {
+      if (typeof window === "undefined" || !window.isSecureContext || !("geolocation" in navigator)) {
+        setAutoState("failed");
+        return;
+      }
+      try {
+        const perm = await navigator.permissions?.query({ name: "geolocation" as PermissionName });
+        if (perm?.state === "denied") {
+          setAutoState("failed");
+          return;
+        }
+      } catch {
+        /* Permissions API unavailable — just try */
+      }
+      setAutoState("detecting");
+      setLocating(true);
+      try {
+        let pos: GeolocationPosition;
+        try {
+          pos = await getPosition({ enableHighAccuracy: true, timeout: 8000, maximumAge: 60_000 });
+        } catch (first) {
+          if ((first as GeolocationPositionError)?.code === 1) throw first;
+          pos = await getPosition({ enableHighAccuracy: false, timeout: 12_000, maximumAge: 300_000 });
+        }
+        onLatLngChange(pos.coords.latitude, pos.coords.longitude);
+        setAutoState("found");
+      } catch {
+        setAutoState("failed");
+      } finally {
+        setLocating(false);
+      }
+      return;
+    }
 
     if (typeof window !== "undefined" && !window.isSecureContext) {
       setLocateError(
@@ -223,6 +272,7 @@ export function LocationPicker({
         pos = await getPosition({ enableHighAccuracy: false, timeout: 15_000, maximumAge: 300_000 });
       }
       onLatLngChange(pos.coords.latitude, pos.coords.longitude);
+      setAutoState("found");
     } catch (err) {
       const code = (err as GeolocationPositionError)?.code;
       if (code === 1) {
@@ -249,13 +299,29 @@ export function LocationPicker({
         <Label className="flex items-center gap-1.5">
           <MapPin className="h-4 w-4" /> {loc.violationLocation}
         </Label>
-        <Button type="button" variant="outline" size="sm" onClick={useMyLocation} disabled={locating}>
-          {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crosshair className="h-4 w-4" />}
+        <Button type="button" variant="outline" size="sm" onClick={() => useMyLocation()} loading={locating}>
+          {!locating && <Crosshair className="h-4 w-4" />}
           {loc.useMyLocation}
         </Button>
       </div>
 
-      {locateError && <p className="text-sm text-destructive">{locateError}</p>}
+      {locateError && <p role="alert" className="animate-fade-in rounded-xl bg-destructive/10 px-3 py-2.5 text-sm font-medium text-destructive">{locateError}</p>}
+
+      {autoState === "detecting" && (
+        <p role="status" className="flex animate-fade-in items-center gap-2 rounded-xl bg-secondary px-3 py-2.5 text-sm font-medium">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" /> Detecting your current location… please allow location access if your browser asks.
+        </p>
+      )}
+      {autoState === "found" && !locateError && (
+        <p role="status" className="flex animate-fade-in items-center gap-2 rounded-xl bg-success/10 px-3 py-2.5 text-sm font-medium text-success">
+          <MapPin className="h-4 w-4" /> Pin set to your current location. Drag it if the violation was somewhere else.
+        </p>
+      )}
+      {autoState === "failed" && !locateError && latitude == null && (
+        <p role="status" className="animate-fade-in rounded-xl bg-secondary px-3 py-2.5 text-sm text-muted-foreground">
+          Couldn&apos;t detect your location automatically. Tap the map to drop the pin, search a place below, or press “Use my location”.
+        </p>
+      )}
 
       <LeafletMap
         latitude={lat}
