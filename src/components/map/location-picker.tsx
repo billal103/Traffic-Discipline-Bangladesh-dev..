@@ -55,8 +55,13 @@ export function LocationPicker({
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState<string | null>(null);
   // Result of the automatic "where am I" attempt made when this step opens.
-  const [autoState, setAutoState] = useState<"idle" | "detecting" | "found" | "failed">("idle");
+  const [autoState, setAutoState] = useState<"idle" | "detecting" | "found" | "approx" | "failed">("idle");
   const autoTried = useRef(false);
+  // Browser's own permission for this site, and the last raw geolocation error,
+  // so the UI can say exactly what is blocking an exact fix.
+  const [permState, setPermState] = useState<PermissionState | "unknown">("unknown");
+  const [geoDetail, setGeoDetail] = useState<string | null>(null);
+  const runRef = useRef<(auto?: boolean) => Promise<void>>(async () => {});
 
   const [suggestions, setSuggestions] = useState<GeoResult[]>([]);
   const [open, setOpen] = useState(false);
@@ -126,6 +131,33 @@ export function LocationPicker({
       if (reverseTimer.current) clearTimeout(reverseTimer.current);
     };
   }, [latitude, longitude, applyAddress]);
+
+  runRef.current = useMyLocation;
+
+  // ── Watch the browser's location permission. The moment the reporter flips
+  //    it to "Allow" (address-bar icon), fetch the exact position — no reload.
+  useEffect(() => {
+    let status: PermissionStatus | undefined;
+    let cancelled = false;
+    const onChange = () => {
+      if (!status) return;
+      setPermState(status.state);
+      if (status.state === "granted") void runRef.current(true);
+    };
+    navigator.permissions
+      ?.query({ name: "geolocation" as PermissionName })
+      .then((st) => {
+        if (cancelled) return;
+        status = st;
+        setPermState(st.state);
+        st.addEventListener("change", onChange);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      status?.removeEventListener("change", onChange);
+    };
+  }, []);
 
   // ── First visit to this step with no pin yet: ask the browser for the
   //    reporter's current location straight away (once). Going Back/Next
@@ -208,39 +240,62 @@ export function LocationPicker({
     });
   }
 
+  /** Approximate position from the visitor's network (server-side lookup). */
+  async function approximateFromNetwork(): Promise<boolean> {
+    try {
+      const res = await fetch("/api/ip-location", { cache: "no-store" });
+      if (!res.ok) return false;
+      const d = (await res.json()) as { lat?: number; lon?: number };
+      if (typeof d.lat !== "number" || typeof d.lon !== "number") return false;
+      // A network guess is only city-level, so don't turn it into an address.
+      skipNextReverse.current = true;
+      lastReverseKey.current = `${d.lat.toFixed(5)},${d.lon.toFixed(5)}`;
+      onLatLngChange(d.lat, d.lon);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function useMyLocation(auto = false) {
     setLocateError(null);
 
-    // Automatic attempt: fail quietly (a gentle hint, never a red error) so
-    // the reporter can simply drop the pin if location isn't available.
+    // Automatic attempt: try the precise GPS fix first; if the browser blocks
+    // or can't produce one, fall back to an approximate network location so
+    // the pin still starts near the reporter. Never shows a red error.
     if (auto) {
-      if (typeof window === "undefined" || !window.isSecureContext || !("geolocation" in navigator)) {
-        setAutoState("failed");
-        return;
-      }
-      try {
-        const perm = await navigator.permissions?.query({ name: "geolocation" as PermissionName });
-        if (perm?.state === "denied") {
-          setAutoState("failed");
-          return;
-        }
-      } catch {
-        /* Permissions API unavailable — just try */
-      }
       setAutoState("detecting");
       setLocating(true);
       try {
-        let pos: GeolocationPosition;
-        try {
-          pos = await getPosition({ enableHighAccuracy: true, timeout: 8000, maximumAge: 60_000 });
-        } catch (first) {
-          if ((first as GeolocationPositionError)?.code === 1) throw first;
-          pos = await getPosition({ enableHighAccuracy: false, timeout: 12_000, maximumAge: 300_000 });
+        let canGps = typeof window !== "undefined" && window.isSecureContext && "geolocation" in navigator;
+        if (canGps) {
+          try {
+            const perm = await navigator.permissions?.query({ name: "geolocation" as PermissionName });
+            if (perm?.state === "denied") canGps = false;
+          } catch {
+            /* Permissions API unavailable — just try */
+          }
         }
-        onLatLngChange(pos.coords.latitude, pos.coords.longitude);
-        setAutoState("found");
-      } catch {
-        setAutoState("failed");
+        if (canGps) {
+          try {
+            let pos: GeolocationPosition;
+            try {
+              pos = await getPosition({ enableHighAccuracy: true, timeout: 8000, maximumAge: 60_000 });
+            } catch (first) {
+              if ((first as GeolocationPositionError)?.code === 1) throw first;
+              pos = await getPosition({ enableHighAccuracy: false, timeout: 12_000, maximumAge: 300_000 });
+            }
+            onLatLngChange(pos.coords.latitude, pos.coords.longitude);
+            setGeoDetail(null);
+            setAutoState("found");
+            return;
+          } catch (e) {
+            const ge = e as GeolocationPositionError;
+            setGeoDetail(`code ${ge?.code ?? "?"}: ${ge?.message || "no details"}`);
+            /* fall back to the network location below */
+          }
+        }
+        setAutoState((await approximateFromNetwork()) ? "approx" : "failed");
       } finally {
         setLocating(false);
       }
@@ -272,9 +327,12 @@ export function LocationPicker({
         pos = await getPosition({ enableHighAccuracy: false, timeout: 15_000, maximumAge: 300_000 });
       }
       onLatLngChange(pos.coords.latitude, pos.coords.longitude);
+      setGeoDetail(null);
       setAutoState("found");
     } catch (err) {
       const code = (err as GeolocationPositionError)?.code;
+      setGeoDetail(`code ${code ?? "?"}: ${(err as GeolocationPositionError)?.message || "no details"}`);
+      if (latitude == null && (await approximateFromNetwork())) setAutoState("approx");
       if (code === 1) {
         setLocateError(
           "Location permission is blocked for this site. Click the location / lock icon in the address bar, " +
@@ -299,7 +357,7 @@ export function LocationPicker({
         <Label className="flex items-center gap-1.5">
           <MapPin className="h-4 w-4" /> {loc.violationLocation}
         </Label>
-        <Button type="button" variant="outline" size="sm" onClick={() => useMyLocation()} loading={locating}>
+        <Button type="button" variant={autoState === "approx" || autoState === "failed" ? "default" : "outline"} size="sm" onClick={() => useMyLocation()} loading={locating}>
           {!locating && <Crosshair className="h-4 w-4" />}
           {loc.useMyLocation}
         </Button>
@@ -315,6 +373,24 @@ export function LocationPicker({
       {autoState === "found" && !locateError && (
         <p role="status" className="flex animate-fade-in items-center gap-2 rounded-xl bg-success/10 px-3 py-2.5 text-sm font-medium text-success">
           <MapPin className="h-4 w-4" /> Pin set to your current location. Drag it if the violation was somewhere else.
+        </p>
+      )}
+      {autoState === "approx" && (
+        <p role="status" className="flex animate-fade-in items-start gap-2 rounded-xl bg-warning/15 px-3 py-2.5 text-sm font-medium">
+          <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            <b>This is only a rough guess</b> (city-level, from your network). Your browser hasn&apos;t shared your exact location.
+            {permState === "denied" ? (
+              <span className="mt-1 block font-normal">
+                Location is <b>blocked for this site</b>. Click the icon left of the address bar (lock / sliders) → <b>Location → Allow</b>. This page will pick up your exact spot by itself, no reload needed. Or tap the map where the violation happened.
+              </span>
+            ) : (
+              <span className="mt-1 block font-normal">
+                Press <b>“Use my location”</b> and choose <b>Allow</b> for your real spot, or tap the map where the violation happened.
+              </span>
+            )}
+            {geoDetail && <span className="mt-1 block text-xs font-normal text-foreground/60">Browser said: {geoDetail}</span>}
+          </span>
         </p>
       )}
       {autoState === "failed" && !locateError && latitude == null && (
