@@ -199,9 +199,10 @@ export function StepVehicle({
   }
 
   return (
-    <div className="grid gap-6 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
-      {/* Left: the photo being read, so the reporter can cross-check against the fields */}
-      <aside className="space-y-3 md:sticky md:top-24 md:self-start">
+    <div className="space-y-6">
+      <div className="grid gap-5 md:grid-cols-2">
+      {/* Left: the photo being scanned */}
+      <aside className="space-y-3">
         <div className="flex items-center justify-between">
           <p className="text-sm font-semibold">{bn ? "আপনার ছবি" : "Your photo"}</p>
           <span className="text-xs text-muted-foreground">{bn ? "মিলিয়ে দেখুন" : "Cross-check"}</span>
@@ -281,42 +282,63 @@ export function StepVehicle({
           {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
           {r.autofillRescan}
         </Button>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">{r.autofillAutoNote}</p>
       </aside>
 
-      {/* Right: status and fields */}
-      <div className="min-w-0 space-y-5">
-        {note}
+      {/* Right: live progress */}
+      <section className="flex min-w-0 flex-col rounded-2xl border bg-card p-4 sm:p-5" aria-label={r.autofillTitle}>
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <Sparkles className="h-4 w-4 text-primary" />
+          {r.autofillTitle}
+        </p>
 
-        <ul className="space-y-2 rounded-xl border bg-card p-4 text-sm" aria-label={r.autofillTitle}>
+        <div className="mt-4">
+          <div className="mb-1.5 flex items-center justify-between text-xs font-medium">
+            <span className={cn(scanDone && !busy ? "text-success" : "text-muted-foreground")}>
+              {busy ? (bn ? "স্ক্যান চলছে…" : "Scanning…") : scanDone ? (bn ? "সম্পন্ন" : "Complete") : (bn ? "অপেক্ষায়" : "Waiting")}
+            </span>
+            <span className="tabular-nums text-foreground">{progressPct}%</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-foreground/10">
+            <div className={cn("h-full rounded-full transition-[width] duration-700 ease-out", scanDone && !busy ? "bg-success" : "bg-primary")} style={{ width: `${progressPct}%` }} />
+          </div>
+        </div>
+
+        <ul className="mt-5 space-y-3 text-sm">
           {STAGES.map((label, i) => {
             const done = !busy ? scanDone : i < stage;
             const active = busy && i === stage;
             return (
-              <li key={label} className={cn("flex items-center gap-2.5 transition-colors duration-300", done ? "text-foreground" : active ? "font-medium text-primary" : "text-muted-foreground/60")}>
-                <span className={cn("flex h-5 w-5 items-center justify-center rounded-full border text-[10px] transition-all duration-300", done ? "border-success bg-success text-white" : active ? "border-primary" : "border-border")}>
-                  {done ? <Check className="h-3 w-3" strokeWidth={3} /> : active ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+              <li key={label} className={cn("flex items-center gap-3 transition-colors duration-300", done ? "text-foreground" : active ? "font-medium text-primary" : "text-muted-foreground/60")}>
+                <span className={cn("flex h-6 w-6 items-center justify-center rounded-full border text-[10px] transition-all duration-300", done ? "border-success bg-success text-white" : active ? "border-primary" : "border-border")}>
+                  {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : active ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                 </span>
                 {label}
               </li>
             );
           })}
-          {message && (
-            <li
-              role={message.kind === "error" ? "alert" : "status"}
-              className={cn("mt-1 border-t pt-2.5 text-xs", message.kind === "error" ? "text-destructive" : "text-muted-foreground")}
-            >
-              {message.text}
-            </li>
-          )}
-          {busy && (
-            <li role="status" className="text-xs text-muted-foreground">
-              {r.autofillWorking}{progress !== null ? ` ${progress}%` : ""}
-            </li>
-          )}
         </ul>
 
-        {fieldsBlock}
+        {message && (
+          <p
+            role={message.kind === "error" ? "alert" : "status"}
+            className={cn("mt-4 rounded-lg px-3 py-2 text-xs", message.kind === "error" ? "bg-destructive/10 text-destructive" : message.kind === "ok" ? "bg-success/10 text-foreground" : "bg-secondary text-muted-foreground")}
+          >
+            {message.text}
+          </p>
+        )}
+        {busy && (
+          <p role="status" className="mt-4 text-xs text-muted-foreground">
+            {r.autofillWorking}{progress !== null ? ` ${progress}%` : ""}
+          </p>
+        )}
+        <p className="mt-auto pt-4 text-[11px] leading-relaxed text-muted-foreground">{r.autofillAutoNote}</p>
+      </section>
+      </div>
+
+      {/* Below: the full vehicle details */}
+      <div className="space-y-4">
+        {note}
+        <div className="grid gap-4 sm:grid-cols-2">{fieldsBlock.props.children}</div>
       </div>
 
       {lightbox && (
