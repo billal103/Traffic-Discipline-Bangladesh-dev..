@@ -10,7 +10,7 @@ export default function ReportPage() {
   return (
     <>
       <Navbar />
-      <main id="main-content" className="container py-12 lg:py-16">
+      <main id="main-content" className="container py-10 lg:py-14">
         <ReportWizard />
       </main>
       <Footer />

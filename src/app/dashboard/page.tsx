@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { Navbar } from "@/components/site/navbar";
+import { PageHeader } from "@/components/site/page-header";
 import { Footer } from "@/components/site/footer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -38,21 +39,22 @@ export default async function DashboardPage() {
     <>
       <Navbar />
       <main id="main-content" className="container py-12">
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-sm text-muted-foreground">Welcome back</p>
-            <h1 className="font-display text-2xl font-bold">{profile?.full_name || "Citizen"}</h1>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <PushToggle />
-            <Button asChild>
-              <Link href="/report"><PlusCircle className="h-4 w-4" /> New Report</Link>
-            </Button>
-            <form action={logout}>
-              <Button type="submit" variant="outline"><LogOut className="h-4 w-4" /> Sign Out</Button>
-            </form>
-          </div>
-        </div>
+        <PageHeader
+          kicker="Welcome back"
+          title={profile?.full_name || "Citizen"}
+          subtitle={`${reports?.length ?? 0} report${(reports?.length ?? 0) === 1 ? "" : "s"} filed`}
+          actions={
+            <>
+              <PushToggle />
+              <Button asChild>
+                <Link href="/report"><PlusCircle className="h-4 w-4" /> New Report</Link>
+              </Button>
+              <form action={logout}>
+                <Button type="submit" variant="outline"><LogOut className="h-4 w-4" /> Sign Out</Button>
+              </form>
+            </>
+          }
+        />
 
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2">
@@ -61,19 +63,19 @@ export default async function DashboardPage() {
               <h2 className="font-semibold">Your reports</h2>
             </div>
             {!reports || reports.length === 0 ? (
-              <Card>
-                <CardContent className="p-8 text-center text-sm text-muted-foreground">
-                  You haven't filed any reports yet.
-                  <div className="mt-4">
-                    <Button asChild size="sm"><Link href="/report">File your first report</Link></Button>
-                  </div>
+              <Card className="animate-fade-up border-dashed">
+                <CardContent className="flex flex-col items-center p-10 text-center">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary"><FileText className="h-6 w-6" /></span>
+                  <p className="mt-4 font-display text-lg font-bold">No reports yet</p>
+                  <p className="mt-1 max-w-xs text-sm text-muted-foreground">Spotted a violation? File your first report. It takes under two minutes.</p>
+                  <Button asChild className="mt-5"><Link href="/report">File your first report</Link></Button>
                 </CardContent>
               </Card>
             ) : (
-              <div className="space-y-3">
+              <div className="stagger space-y-3">
                 {reports.map((r: any) => (
                   <Link key={r.id} href={`/dashboard/reports/${r.id}`} className="block">
-                    <Card className="transition-colors hover:border-primary/50 hover:bg-primary/[0.02]">
+                    <Card className="card-lift">
                       <CardContent className="p-4">
                         <div className="flex items-center justify-between">
                           <div>

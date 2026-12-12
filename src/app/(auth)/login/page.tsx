@@ -3,14 +3,14 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Navbar } from "@/components/site/navbar";
-import { Footer } from "@/components/site/footer";
+import { AuthShell } from "@/components/site/auth-shell";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { login } from "../actions";
-import { Loader2 } from "lucide-react";
 
 function LoginForm() {
   const params = useSearchParams();
@@ -28,25 +28,26 @@ function LoginForm() {
   }
 
   return (
-    <Card className="w-full max-w-sm">
-      <CardContent className="p-6">
-        <h1 className="font-display text-2xl font-bold">Sign in</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Access your citizen dashboard.</p>
+    <Card className="w-full max-w-md animate-scale-in shadow-xl shadow-foreground/5">
+      <CardContent className="p-7 sm:p-8">
+        <h1 className="font-display text-3xl font-bold">Welcome back</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Sign in to your citizen dashboard.</p>
 
         <form action={onSubmit} className="mt-6 space-y-4">
           <input type="hidden" name="next" value={params.get("next") ?? ""} />
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
-            <Input id="email" name="email" type="email" required />
+            <Input id="email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
-            <Input id="password" name="password" type="password" required />
+            <PasswordInput id="password" name="password" autoComplete="current-password" placeholder="Your password" required />
           </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-            Sign In
+          {error && (
+            <p role="alert" className="animate-fade-in rounded-xl bg-destructive/10 px-3 py-2.5 text-sm font-medium text-destructive">{error}</p>
+          )}
+          <Button type="submit" size="lg" className="w-full" loading={loading}>
+            {loading ? "Signing in…" : "Sign In"}
           </Button>
         </form>
 
@@ -61,15 +62,10 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <>
-      <Navbar />
-      <main id="main-content" className="container flex items-center justify-center py-20">
-        <Suspense fallback={null}>
-          <LoginForm />
-        </Suspense>
-      </main>
-      <Footer />
-    </>
+    <AuthShell>
+      <Suspense fallback={<Skeleton className="h-96 w-full max-w-md" />}>
+        <LoginForm />
+      </Suspense>
+    </AuthShell>
   );
 }
-

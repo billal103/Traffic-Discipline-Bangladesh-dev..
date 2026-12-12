@@ -4,42 +4,42 @@
 
 @layer base {
   :root {
-    /* Palette anchored in the flag: deep bottle green + a single disciplined
-       red accent reserved for alerts, severity and destructive actions —
-       never used decoratively. Background is a cool, slightly green-grey
-       neutral rather than warm cream, to read as civic/official. */
-    --background: 150 20% 98%;
-    --foreground: 160 30% 8%;
+    /* TRAFFIX palette (matches the home design): ink, warm paper, signal red,
+       with green/amber reserved for status. */
+    --background: 43 22% 95%;          /* paper  #F5F3EE */
+    --foreground: 213 29% 8%;          /* ink    #0F141B */
 
     --card: 0 0% 100%;
-    --card-foreground: 160 30% 8%;
+    --card-foreground: 213 29% 8%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 160 30% 8%;
+    --popover-foreground: 213 29% 8%;
 
-    --primary: 160 100% 21%;           /* #006A4E — BD flag green */
+    --primary: 358 66% 45%;            /* red    #C0262B */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 150 15% 94%;
-    --secondary-foreground: 160 30% 12%;
+    --secondary: 43 18% 91%;
+    --secondary-foreground: 213 29% 12%;
 
-    --muted: 150 12% 94%;
-    --muted-foreground: 155 8% 40%;
+    --muted: 43 18% 91%;
+    --muted-foreground: 215 10% 38%;   /* #5B6470 */
 
-    --accent: 150 20% 92%;
-    --accent-foreground: 160 30% 12%;
+    --accent: 43 20% 90%;
+    --accent-foreground: 213 29% 12%;
 
-    --destructive: 351 89% 57%;        /* #F42A41 — BD flag red */
+    --destructive: 358 66% 45%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 152 60% 32%;
+    --success: 157 83% 27%;            /* green  #0B7A4B */
     --success-foreground: 0 0% 100%;
 
-    --border: 150 14% 88%;
-    --input: 150 14% 88%;
-    --ring: 160 100% 21%;
+    --warning: 37 91% 55%;             /* amber  #F5A524 */
 
-    --radius: 0.65rem;
+    --border: 46 17% 87%;              /* #E3E0D8 */
+    --input: 46 17% 85%;
+    --ring: 358 66% 45%;
+
+    --radius: 1rem;
   }
 
   .dark {
@@ -94,5 +94,58 @@
     );
     height: 4px;
     border-radius: 999px;
+  }
+}
+
+
+/* ── Motion + loading primitives ─────────────────────────────────────── */
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { font-family: var(--font-inter), system-ui, sans-serif; }
+  h1, h2, h3, .font-display { letter-spacing: -0.02em; }
+  ::selection { background: hsl(var(--primary) / 0.18); }
+  :focus-visible { outline: 3px solid hsl(var(--warning)); outline-offset: 2px; }
+}
+
+@layer utilities {
+  .skeleton {
+    background: linear-gradient(100deg, hsl(var(--muted)) 30%, hsl(0 0% 100% / 0.65) 50%, hsl(var(--muted)) 70%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+  .card-lift {
+    transition: transform .25s cubic-bezier(.2,.7,.2,1), box-shadow .25s cubic-bezier(.2,.7,.2,1), border-color .2s;
+  }
+  .card-lift:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 30px -14px rgba(15, 20, 27, 0.28);
+    border-color: hsl(var(--primary) / 0.4);
+  }
+  .stagger > * { animation: fade-up .55s cubic-bezier(.2,.7,.2,1) both; }
+  .stagger > *:nth-child(1) { animation-delay: .02s; }
+  .stagger > *:nth-child(2) { animation-delay: .08s; }
+  .stagger > *:nth-child(3) { animation-delay: .14s; }
+  .stagger > *:nth-child(4) { animation-delay: .20s; }
+  .stagger > *:nth-child(5) { animation-delay: .26s; }
+  .stagger > *:nth-child(6) { animation-delay: .32s; }
+  .stagger > *:nth-child(n+7) { animation-delay: .38s; }
+}
+
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scale-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes slide-down { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes route-progress {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
   }
 }

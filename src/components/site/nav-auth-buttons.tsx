@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { LogOut, User as UserIcon, ChevronDown } from "lucide-react";
@@ -75,9 +76,12 @@ export function NavAuthButtons() {
 
   if (role === "loading") {
     return (
-      <Button asChild size="sm">
-        <Link href="/report">{t.authNav.reportNow}</Link>
-      </Button>
+      <>
+        <Skeleton className="h-9 w-16 rounded-lg" />
+        <Button asChild size="sm">
+          <Link href="/report">{t.authNav.reportNow}</Link>
+        </Button>
+      </>
     );
   }
 
@@ -154,7 +158,7 @@ function ProfileMenu({ profile, onSignOut }: { profile: ProfileInfo | null; onSi
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
+          className="absolute right-0 top-full z-50 mt-2 w-64 origin-top-right animate-scale-in rounded-2xl border bg-popover p-1.5 text-popover-foreground shadow-xl"
         >
           <div className="flex items-center gap-3 border-b border-border p-3">
             <UserAvatar
@@ -173,7 +177,7 @@ function ProfileMenu({ profile, onSignOut }: { profile: ProfileInfo | null; onSi
             href="/profile"
             onClick={() => setOpen(false)}
             role="menuitem"
-            className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted"
+            className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm transition-colors hover:bg-muted"
           >
             <UserIcon className="h-4 w-4" /> {t.authNav.viewProfile}
           </Link>
@@ -185,7 +189,7 @@ function ProfileMenu({ profile, onSignOut }: { profile: ProfileInfo | null; onSi
               setOpen(false);
               onSignOut();
             }}
-            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-destructive hover:bg-destructive/10"
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-destructive transition-colors hover:bg-destructive/10"
           >
             <LogOut className="h-4 w-4" /> {t.authNav.signOut}
           </button>

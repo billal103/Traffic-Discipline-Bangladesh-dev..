@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { trackReport, type TrackResult } from "./actions";
 import { CITIZEN_STAGE_ORDER, TERMINAL_STATUSES, toCitizenStage, type ReportStatus } from "@/lib/types";
 import { useLanguage } from "@/lib/i18n/language-context";
@@ -66,12 +67,15 @@ function TrackForm() {
 
   return (
     <div className="mx-auto max-w-xl">
-      <div className="text-center">
-        <h1 className="font-display text-3xl font-bold tracking-tight">{t.track.title}</h1>
+      <div className="animate-fade-up text-center">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Search className="h-6 w-6" /></span>
+        <h1 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl">{t.track.title}</h1>
         <p className="mt-2 text-muted-foreground">{t.track.subtitle}</p>
       </div>
 
-      <form onSubmit={onSubmit} className="mt-8 space-y-4">
+      <Card className="mt-8 animate-fade-up [animation-delay:80ms]">
+      <CardContent className="p-6">
+      <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="reportCode">{t.track.reportCodeLabel}</Label>
           <Input
@@ -92,20 +96,22 @@ function TrackForm() {
             required
           />
         </div>
-        <Button type="submit" className="w-full" disabled={loading}>
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+        <Button type="submit" size="lg" className="w-full" loading={loading}>
+          {!loading && <Search className="h-4 w-4" />}
           {t.track.submit}
         </Button>
       </form>
+      </CardContent>
+      </Card>
 
       {result && !result.ok && (
-        <p role="alert" aria-live="assertive" className="mt-6 rounded-lg bg-destructive/10 p-3 text-center text-sm text-destructive">
+        <p role="alert" aria-live="assertive" className="mt-6 animate-scale-in rounded-xl bg-destructive/10 p-3 text-center text-sm font-medium text-destructive">
           {result.error}
         </p>
       )}
 
       {report && (
-        <Card className="mt-8">
+        <Card className="mt-8 animate-scale-in">
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <span className="font-display text-lg font-bold">{report.report_code}</span>
@@ -147,11 +153,11 @@ function TrackForm() {
             </div>
 
             {!isTerminalSideBranch && (
-              <div className="mt-6 space-y-4 border-t border-border pt-6">
+              <div className="stagger mt-6 space-y-4 border-t border-border pt-6">
                 {CITIZEN_STAGE_ORDER.map((s, i) => (
                   <div key={s} className="flex items-center gap-3">
                     {i <= currentIndex ? (
-                      <CheckCircle2 className="h-5 w-5 text-primary" />
+                      <CheckCircle2 className="h-5 w-5 text-success" />
                     ) : (
                       <Circle className="h-5 w-5 text-muted-foreground/40" />
                     )}
@@ -180,8 +186,8 @@ export default function TrackPage() {
   return (
     <>
       <Navbar />
-      <main id="main-content" className="container py-16">
-        <Suspense fallback={null}>
+      <main id="main-content" className="container py-12 sm:py-16">
+        <Suspense fallback={<div className="mx-auto max-w-xl space-y-4"><Skeleton className="mx-auto h-14 w-14" /><Skeleton className="mx-auto h-9 w-72" /><Skeleton className="h-64" /></div>}>
           <TrackForm />
         </Suspense>
       </main>

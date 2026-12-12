@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/site/page-header";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -141,15 +142,30 @@ export function ReportWizard() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="mb-8">
-        <div className="mb-2 flex items-center justify-between text-sm">
-          <span className="font-medium">{STEP_LABELS[step]}</span>
-          <span className="text-muted-foreground">{t.report.stepOf.replace("{n}", String(step + 1)).replace("{total}", String(STEP_LABELS.length))}</span>
+      <PageHeader kicker={t.tx.reportPage.kicker} title={t.tx.reportPage.title} subtitle={t.tx.reportPage.sub} className="mb-6" />
+
+      <div className="mb-6 rounded-2xl border bg-card p-4 shadow-[0_1px_2px_rgba(15,20,27,0.04)] sm:p-5">
+        <div className="mb-3 flex items-center justify-between text-sm">
+          <span className="font-display text-base font-bold">{STEP_LABELS[step]}</span>
+          <span className="font-medium text-muted-foreground">{t.report.stepOf.replace("{n}", String(step + 1)).replace("{total}", String(STEP_LABELS.length))}</span>
         </div>
+        <ol className="mb-3 hidden gap-1.5 sm:flex" aria-hidden="true">
+          {STEP_LABELS.map((label, i) => (
+            <li key={label} className="flex flex-1 flex-col items-center gap-1.5">
+              <span
+                className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all duration-300 ${
+                  i < step ? "bg-success text-white" : i === step ? "scale-110 bg-primary text-white ring-4 ring-primary/15" : "bg-secondary text-muted-foreground"
+                }`}
+              >
+                {i < step ? "✓" : i + 1}
+              </span>
+            </li>
+          ))}
+        </ol>
         <Progress value={progressPct} />
       </div>
 
-      <div className="min-h-[320px]">
+      <div key={step} className="min-h-[320px] animate-fade-up rounded-2xl border bg-card p-5 shadow-[0_1px_2px_rgba(15,20,27,0.04)] sm:p-6">
         {step === 0 && (
           <StepMode value={draft.mode} onChange={(mode) => patch({ mode })} isAuthenticated={isAuthenticated} />
         )}
@@ -208,12 +224,11 @@ export function ReportWizard() {
         </Button>
 
         {isLastStep ? (
-          <Button onClick={handleSubmit} disabled={submitting}>
-            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+          <Button size="lg" onClick={handleSubmit} loading={submitting}>
             {t.report.submit}
           </Button>
         ) : (
-          <Button onClick={() => setStep((s) => s + 1)} disabled={!canAdvance()}>
+          <Button size="lg" onClick={() => { setStep((s) => s + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} disabled={!canAdvance()}>
             {t.report.continueBtn} <ArrowRight className="h-4 w-4" />
           </Button>
         )}

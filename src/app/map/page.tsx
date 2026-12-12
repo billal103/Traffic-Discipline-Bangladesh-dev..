@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Navbar } from "@/components/site/navbar";
+import { PageHeader } from "@/components/site/page-header";
 import { Footer } from "@/components/site/footer";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -73,13 +74,10 @@ export default function TrafficMapPage() {
     <>
       <Navbar />
       <main id="main-content" className="container py-10">
-        <div className="mb-6">
-          <h1 className="font-display text-2xl font-bold">{t.map.title}</h1>
-          <p className="mt-1 text-muted-foreground">{t.map.subtitle}</p>
-        </div>
+        <PageHeader kicker={t.tx.nav.map} title={t.map.title} subtitle={t.map.subtitle} />
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex gap-1 rounded-lg bg-secondary p-1">
+          <div className="flex gap-1 rounded-xl bg-secondary p-1">
             <Button size="sm" variant={mode === "hotspots" ? "default" : "ghost"} onClick={() => setMode("hotspots")}>
               <Flame className="h-4 w-4" /> {t.map.hotspots}
             </Button>
@@ -102,7 +100,7 @@ export default function TrafficMapPage() {
             <select
               value={categorySlug && !QUICK_FILTERS.some((f) => f.slug === categorySlug) ? categorySlug : ""}
               onChange={(e) => setCategorySlug(e.target.value || null)}
-              className="h-9 rounded-md border border-input bg-background px-2 text-sm shadow-sm"
+              className="h-9 rounded-lg border border-input bg-card px-2.5 text-sm font-medium transition-colors hover:border-foreground/30 focus-visible:border-primary focus-visible:outline-none"
             >
               <option value="">{t.map.morePlaceholder}</option>
               {categories.map((c) => (
@@ -112,12 +110,17 @@ export default function TrafficMapPage() {
           </div>
         </div>
 
-        <Card className="overflow-hidden">
+        <Card className="overflow-hidden shadow-lg shadow-foreground/5">
           <CardContent className="relative p-0">
             {loading && (
-              <div className="absolute right-3 top-3 z-[1000] flex items-center gap-1.5 rounded-full bg-background/90 px-3 py-1.5 text-xs shadow">
-                <Loader2 className="h-3 w-3 animate-spin" /> {t.map.loading}
-              </div>
+              <>
+                <div className="absolute inset-x-0 top-0 z-[1000] h-1 overflow-hidden bg-primary/10">
+                  <div className="h-full w-1/3 rounded-full bg-primary" style={{ animation: "route-progress 1.1s ease-in-out infinite" }} />
+                </div>
+                <div className="absolute right-3 top-4 z-[1000] flex items-center gap-1.5 rounded-full bg-card/95 px-3 py-1.5 text-xs font-medium shadow-md">
+                  <Loader2 className="h-3 w-3 animate-spin text-primary" /> {t.map.loading}
+                </div>
+              </>
             )}
             <PublicMap mode={mode} points={points} hotspots={hotspots} className="h-[520px] w-full" />
           </CardContent>
@@ -140,9 +143,9 @@ export default function TrafficMapPage() {
         </div>
 
         {mode === "hotspots" && hotspots.length > 0 && (
-          <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="stagger mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {hotspots.slice(0, 9).map((h, i) => (
-              <Card key={i}>
+              <Card key={i} className="card-lift">
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
                     <p className="font-semibold">{h.location_name}</p>

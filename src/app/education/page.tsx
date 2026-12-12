@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Navbar } from "@/components/site/navbar";
+import { PageHeader } from "@/components/site/page-header";
 import { Footer } from "@/components/site/footer";
 import { Card, CardContent } from "@/components/ui/card";
 import { EDUCATION_TOPICS } from "@/lib/education-content";
@@ -30,20 +31,16 @@ export default function EducationPage() {
     <>
       <Navbar />
       <main id="main-content" className="container py-12">
-        <div className="mb-10 max-w-2xl">
-          <span className="text-xs font-semibold uppercase tracking-widest text-primary">{t.education.bilingualKicker}</span>
-          <h1 className="mt-2 font-display text-3xl font-bold tracking-tight">{t.education.title}</h1>
-          <p className="mt-3 text-muted-foreground">{t.education.subtitle}</p>
-        </div>
+        <PageHeader kicker={t.education.bilingualKicker} title={t.education.title} subtitle={t.education.subtitle} className="mb-10" />
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {EDUCATION_TOPICS.map((topic) => {
             const Icon = ICONS[topic.icon] ?? BookOpen;
             return (
               <Link key={topic.slug} href={`/education/${topic.slug}`}>
-                <Card className="h-full transition-colors hover:border-primary/50">
+                <Card className="card-lift group h-full">
                   <CardContent className="p-5">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
                       <Icon className="h-5 w-5" />
                     </span>
                     {lang === "en" ? (

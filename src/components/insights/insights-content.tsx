@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/site/page-header";
+import { CountUp } from "@/components/ui/count-up";
 import { CommonViolationsChart, VehicleTypeChart } from "@/components/insights/public-dashboard-charts";
 import { useLanguage } from "@/lib/i18n/language-context";
 import type { PublicDashboardStats } from "@/lib/types";
@@ -14,18 +16,18 @@ export function InsightsContent({ stats }: { stats: PublicDashboardStats }) {
 
   return (
     <>
-      <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <span className="text-xs font-semibold uppercase tracking-widest text-primary">{i.kicker}</span>
-          <h1 className="mt-2 font-display text-3xl font-bold tracking-tight">{i.title}</h1>
-          <p className="mt-2 max-w-2xl text-muted-foreground">{i.subtitle}</p>
-        </div>
-        <Link href="/map" className="flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-          <MapIcon className="h-4 w-4" /> {i.viewMap} →
-        </Link>
-      </div>
+      <PageHeader
+        kicker={i.kicker}
+        title={i.title}
+        subtitle={i.subtitle}
+        actions={
+          <Link href="/map" className="flex items-center gap-1.5 rounded-xl border bg-card px-4 py-2.5 text-sm font-semibold transition-all hover:-translate-y-px hover:shadow-md">
+            <MapIcon className="h-4 w-4 text-primary" /> {i.viewMap} →
+          </Link>
+        }
+      />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard icon={FileText} label={i.totalReports} value={stats.total_reports} />
         <StatCard icon={ShieldCheck} label={i.verifiedReports} value={stats.verified_reports} sub={`${verifiedRate}% ${i.ofTotal}`} />
         <StatCard icon={CalendarDays} label={i.reportsThisWeek} value={stats.reports_this_week} />
@@ -84,10 +86,10 @@ export function InsightsContent({ stats }: { stats: PublicDashboardStats }) {
 
 function StatCard({ icon: Icon, label, value, sub }: { icon: any; label: string; value: number; sub?: string }) {
   return (
-    <Card>
+    <Card className="card-lift">
       <CardContent className="p-5">
-        <Icon className="h-5 w-5 text-primary" />
-        <p className="mt-3 font-display text-3xl font-bold">{value.toLocaleString()}</p>
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" /></span>
+        <p className="mt-3 font-display text-3xl font-bold"><CountUp value={value} /></p>
         <p className="text-sm text-muted-foreground">{label}</p>
         {sub && <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>}
       </CardContent>

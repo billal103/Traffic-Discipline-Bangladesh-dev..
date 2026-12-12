@@ -84,6 +84,12 @@ const en = {
     registeredCta: "Create a Citizen Account",
   },
   tx: {
+    reportPage: { kicker: "Report a violation", title: "What did you see?", sub: "Seven quick steps. Anonymous by default, under two minutes." },
+    auth: {
+      panelTitle: "Safer roads start with one report.",
+      panelBody: "Join thousands of citizens making Bangladesh's roads more disciplined.",
+      points: ["Track every report in one dashboard", "Instant status notifications", "Build a trusted-reporter record"],
+    },
     skip: "Skip to main content",
     brandAria: "TRAFFIX home",
     navAria: "Primary",
@@ -420,6 +426,12 @@ const bn: typeof en = {
     registeredCta: "নাগরিক অ্যাকাউন্ট তৈরি করুন",
   },
   tx: {
+    reportPage: { kicker: "লঙ্ঘন রিপোর্ট", title: "আপনি কী দেখলেন?", sub: "সাতটি দ্রুত ধাপ। ডিফল্টভাবে বেনামী, দুই মিনিটেরও কম সময়ে।" },
+    auth: {
+      panelTitle: "নিরাপদ রাস্তা শুরু হয় একটি রিপোর্ট দিয়ে।",
+      panelBody: "বাংলাদেশের রাস্তাকে আরও শৃঙ্খলাবদ্ধ করতে হাজারো নাগরিকের সাথে যুক্ত হোন।",
+      points: ["এক ড্যাশবোর্ডে সব রিপোর্ট ট্র্যাক করুন", "তাৎক্ষণিক স্ট্যাটাস নোটিফিকেশন", "বিশ্বস্ত রিপোর্টারের রেকর্ড গড়ুন"],
+    },
     skip: "মূল কনটেন্টে যান",
     brandAria: "TRAFFIX হোম",
     navAria: "প্রধান মেনু",
