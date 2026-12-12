@@ -171,6 +171,22 @@
 }
 .confetti-piece { position: absolute; top: 0; width: 8px; height: 14px; border-radius: 2px; animation: confetti-fall 2.4s cubic-bezier(.2,.6,.3,1) forwards; }
 
+/* ---- Photo scan effect ---- */
+@keyframes scan-sweep { 0% { top: 0; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { top: calc(100% - 3px); opacity: 0; } }
+@keyframes scan-grid-drift { to { background-position: 0 24px; } }
+@keyframes field-flash { 0% { box-shadow: 0 0 0 0 hsl(var(--success) / .55); background-color: hsl(var(--success) / .14); } 100% { box-shadow: 0 0 0 9px hsl(var(--success) / 0); background-color: transparent; } }
+@keyframes corner-pulse { 0%,100% { opacity: .55; transform: scale(1); } 50% { opacity: 1; transform: scale(1.12); } }
+.scan-frame { position: relative; overflow: hidden; border-radius: 14px; border: 1px solid hsl(var(--border)); }
+.scan-line { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, transparent, hsl(var(--primary)), #fff, hsl(var(--primary)), transparent); box-shadow: 0 0 18px 6px hsl(var(--primary) / .5); animation: scan-sweep 1.7s ease-in-out infinite; }
+.scan-grid { position: absolute; inset: 0; background-image: linear-gradient(hsl(var(--primary) / .28) 1px, transparent 1px), linear-gradient(90deg, hsl(var(--primary) / .28) 1px, transparent 1px); background-size: 24px 24px; animation: scan-grid-drift 1.2s linear infinite; mix-blend-mode: screen; }
+.scan-corner { position: absolute; width: 22px; height: 22px; border: 3px solid #fff; animation: corner-pulse 1.2s ease-in-out infinite; filter: drop-shadow(0 0 4px hsl(var(--primary))); }
+.scan-corner.tl { top: 8px; left: 8px; border-right: 0; border-bottom: 0; border-top-left-radius: 6px; }
+.scan-corner.tr { top: 8px; right: 8px; border-left: 0; border-bottom: 0; border-top-right-radius: 6px; }
+.scan-corner.bl { bottom: 8px; left: 8px; border-right: 0; border-top: 0; border-bottom-left-radius: 6px; }
+.scan-corner.br { bottom: 8px; right: 8px; border-left: 0; border-top: 0; border-bottom-right-radius: 6px; }
+.scan-shimmer { background-image: linear-gradient(90deg, transparent 0%, hsl(var(--primary) / .12) 50%, transparent 100%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; border-color: hsl(var(--primary) / .45); }
+.field-flash { animation: field-flash 1.4s ease-out; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .001ms !important;
