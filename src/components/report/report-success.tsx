@@ -5,7 +5,9 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n/language-context";
-import { CheckCircle2, Copy, Check, ShieldAlert } from "lucide-react";
+import { Copy, Check, ShieldAlert, Share2 } from "lucide-react";
+import { Confetti } from "@/components/ui/confetti";
+import { AnimatedCheck } from "@/components/ui/animated-check";
 
 export function ReportSuccess({
   reportCode,
@@ -18,6 +20,14 @@ export function ReportSuccess({
   const s = t.report.success;
   const [copied, setCopied] = useState<"code" | "token" | null>(null);
 
+  async function share() {
+    const url = `${window.location.origin}/track?code=${encodeURIComponent(reportCode)}`;
+    try {
+      if (navigator.share) await navigator.share({ title: "TRAFFIX report", text: reportCode, url });
+      else { await navigator.clipboard.writeText(url); setCopied("code"); setTimeout(() => setCopied(null), 1500); }
+    } catch {}
+  }
+
   function copy(text: string, which: "code" | "token") {
     navigator.clipboard.writeText(text);
     setCopied(which);
@@ -25,14 +35,15 @@ export function ReportSuccess({
   }
 
   return (
-    <div className="mx-auto max-w-lg text-center">
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success/10 text-success">
-        <CheckCircle2 className="h-7 w-7" />
+    <div className="relative mx-auto max-w-lg text-center">
+      <Confetti />
+      <div className="relative mx-auto flex h-16 w-16 items-center justify-center">
+        <AnimatedCheck size={64} />
       </div>
-      <h1 className="mt-6 font-display text-2xl font-bold">{s.title}</h1>
-      <p className="mt-2 text-muted-foreground">{s.body}</p>
+      <h1 className="mt-6 animate-fade-up font-display text-2xl font-bold [animation-delay:350ms]">{s.title}</h1>
+      <p className="mt-2 animate-fade-up text-muted-foreground [animation-delay:450ms]">{s.body}</p>
 
-      <Card className="mt-8 text-left">
+      <Card className="mt-8 animate-fade-up text-left [animation-delay:550ms]">
         <CardContent className="space-y-4 p-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{s.reportCodeLabel}</p>
@@ -64,7 +75,8 @@ export function ReportSuccess({
         <Button asChild>
           <Link href={`/track?code=${encodeURIComponent(reportCode)}`}>{s.trackButton}</Link>
         </Button>
-        <Button asChild variant="outline">
+        <Button variant="outline" onClick={share}><Share2 className="h-4 w-4" /> Share</Button>
+        <Button asChild variant="ghost">
           <Link href="/">{s.homeButton}</Link>
         </Button>
       </div>

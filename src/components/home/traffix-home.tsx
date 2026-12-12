@@ -27,6 +27,22 @@ const TILES: { ic: string; name: string; bn: string; sev: "minor" | "moderate" |
   { ic: "🔧", name: "Illegal Modification", bn: "অননুমোদিত পরিবর্তন", sev: "minor" },
   { ic: "➕", name: "Other", bn: "অন্যান্য লঙ্ঘন", sev: "minor" },
 ];
+const TILE_IMG: { src: string; pos: string }[] = [{"src":"/photos/parking.jpg","pos":"center 55%"},{"src":"/photos/wrong-side.jpg","pos":"center 40%"},{"src":"/photos/signal.jpg","pos":"center 30%"},{"src":"/photos/reckless.jpg","pos":"center 60%"},{"src":"/photos/helmet.jpg","pos":"center 25%"},{"src":"/photos/overloading.jpg","pos":"center 55%"},{"src":"/photos/bus-stop.jpg","pos":"center 55%"},{"src":"/photos/papers.jpg","pos":"center 30%"},{"src":"/photos/modification.jpg","pos":"center 60%"},{"src":"/photos/other.jpg","pos":"center 70%"}];
+const STEP_IMG = ["/photos/step-see.jpg", "/photos/step-evidence.jpg", "/photos/step-location.jpg", "/photos/step-track.jpg"];
+const CREDITS: [string, string, string][] = [
+  ["Parking tile", "Savar Bus Stand, by আদিব এহসান", "CC BY-SA 3.0"],
+  ["Wrong-side tile", "Dhaka traffic, by ~Pyb", "CC BY 2.0"],
+  ["Signal tile", "Traffic light at Dhaka, by Aashaa", "CC BY-SA 3.0"],
+  ["Reckless tile", "Microbus on expressway, by Mahidul Islam Nakib", "Pexels License"],
+  ["Helmet tile and Evidence step", "BRTA mobile court, Press Information Dept.", "Public domain"],
+  ["Overloading tile", "TATA 1613 truck, by Shadman Samee", "CC BY-SA 2.0"],
+  ["Bus stoppage tile", "Bus at a stand, by Saad Bin Hasan", "Pexels License"],
+  ["Papers tile", "BRTA mobile court, Press Information Dept.", "Public domain"],
+  ["Modification tile", "CNG auto rickshaw, by Justin Brockie", "CC BY 2.0"],
+  ["Other tile and Location step", "Road beside InterContinental Dhaka, by Aashaa", "CC BY-SA 4.0"],
+  ["Report step", "CNG Jam, by এম আবু সাঈদ", "CC BY-SA 4.0"],
+  ["Track step", "Traffic Police, Bangladesh, by Shadman Samee", "CC BY-SA 2.0"],
+];
 const TILE_DELAY = [0, 1, 2, 3, 4, 1, 2, 3, 4, 5];
 
 function Mark({ size, footer }: { size: number; footer?: boolean }) {
@@ -302,7 +318,7 @@ export function TraffixHome() {
             <p className="sub">{x.catSub}</p>
             <div className="tiles">
               {TILES.map((c, i) => (
-                <Link key={c.name} className="tile rv" style={css({ "--i": TILE_DELAY[i] })} href="/report">
+                <Link key={c.name} className="tile rv" style={css({ "--i": TILE_DELAY[i], "--img": `url(${TILE_IMG[i].src})`, "--pos": TILE_IMG[i].pos })} href="/report">
                   <span className="ic">{c.ic}</span>
                   <b>{c.name}</b>
                   <em>{c.bn}</em>
@@ -320,7 +336,8 @@ export function TraffixHome() {
             <p className="sub">{x.howSub}</p>
             <div className="steps rv">
               {x.steps.map((s, i) => (
-                <div className="step" key={s.title} style={css({ "--i": i })}>
+                <div className="step" key={s.title} style={css({ "--i": i, "--img": `url(${STEP_IMG[i]})` })}>
+                  <span className="shade" aria-hidden="true" />
                   <h3>{s.title}</h3>
                   <p>{s.body}</p>
                 </div>
@@ -466,6 +483,14 @@ export function TraffixHome() {
             </div>
           </div>
           <div className="legal">{x.legal}</div>
+          <details className="credits">
+            <summary>Photo credits</summary>
+            <ul>
+              {CREDITS.map(([where, what, lic]) => (
+                <li key={where}><b>{where}:</b> {what} ({lic})</li>
+              ))}
+            </ul>
+          </details>
         </div>
       </footer>
     </div>

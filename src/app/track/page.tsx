@@ -82,7 +82,10 @@ function TrackForm() {
             id="reportCode"
             placeholder="TDB-2026-483920"
             value={reportCode}
-            onChange={(e) => setReportCode(e.target.value)}
+            onChange={(e) => setReportCode(e.target.value.toUpperCase())}
+            autoCapitalize="characters"
+            autoComplete="off"
+            spellCheck={false}
             required
           />
         </div>
@@ -153,20 +156,33 @@ function TrackForm() {
             </div>
 
             {!isTerminalSideBranch && (
-              <div className="stagger mt-6 space-y-4 border-t border-border pt-6">
-                {CITIZEN_STAGE_ORDER.map((s, i) => (
-                  <div key={s} className="flex items-center gap-3">
-                    {i <= currentIndex ? (
-                      <CheckCircle2 className="h-5 w-5 text-success" />
-                    ) : (
-                      <Circle className="h-5 w-5 text-muted-foreground/40" />
-                    )}
-                    <span className={i <= currentIndex ? "text-sm font-medium" : "text-sm text-muted-foreground"}>
-                      {t.track.stages[s]}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <ol className="mt-6 border-t border-border pt-6">
+                {CITIZEN_STAGE_ORDER.map((s, i) => {
+                  const done = i < currentIndex;
+                  const current = i === currentIndex;
+                  const last = i === CITIZEN_STAGE_ORDER.length - 1;
+                  return (
+                    <li key={s} className="relative flex gap-3 pb-6 last:pb-0" style={{ animation: "fade-up .5s both", animationDelay: `${i * 110}ms` }}>
+                      {!last && (
+                        <span aria-hidden="true" className="absolute left-[10px] top-6 h-[calc(100%-1.25rem)] w-0.5 bg-foreground/10">
+                          <span className="block h-full w-full origin-top bg-success" style={{ transform: done ? "scaleY(1)" : "scaleY(0)", transition: "transform .6s ease", transitionDelay: `${i * 150 + 300}ms` }} />
+                        </span>
+                      )}
+                      <span className="relative z-10 mt-0.5 shrink-0">
+                        {i <= currentIndex ? (
+                          <CheckCircle2 className={`h-5 w-5 text-success ${current ? "anim-ring rounded-full" : ""}`} />
+                        ) : (
+                          <Circle className="h-5 w-5 text-muted-foreground/40" />
+                        )}
+                      </span>
+                      <span className={current ? "text-sm font-semibold" : i < currentIndex ? "text-sm font-medium" : "text-sm text-muted-foreground"}>
+                        {t.track.stages[s]}
+                        {current && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">Now</span>}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
             )}
 
             {report.resolution_summary && (

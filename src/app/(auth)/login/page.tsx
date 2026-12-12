@@ -44,7 +44,7 @@ function LoginForm() {
             <PasswordInput id="password" name="password" autoComplete="current-password" placeholder="Your password" required />
           </div>
           {error && (
-            <p role="alert" className="animate-fade-in rounded-xl bg-destructive/10 px-3 py-2.5 text-sm font-medium text-destructive">{error}</p>
+            <p key={error} role="alert" className="anim-shake rounded-xl bg-destructive/10 px-3 py-2.5 text-sm font-medium text-destructive">{error}</p>
           )}
           <Button type="submit" size="lg" className="w-full" loading={loading}>
             {loading ? "Signing in…" : "Sign In"}

@@ -8,11 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
+import { PasswordStrength } from "@/components/ui/password-strength";
 import { register } from "../actions";
 
 export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [pw, setPw] = useState("");
 
   async function onSubmit(formData: FormData) {
     setLoading(true);
@@ -48,11 +50,11 @@ export default function RegisterPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-                <PasswordInput id="password" name="password" autoComplete="new-password" minLength={8} placeholder="At least 8 characters" required />
-                <p className="text-xs text-muted-foreground">Use 8 or more characters.</p>
+                <PasswordInput id="password" name="password" autoComplete="new-password" minLength={8} placeholder="At least 8 characters" required value={pw} onChange={(e) => setPw(e.target.value)} />
+                {pw ? <PasswordStrength value={pw} /> : <p className="text-xs text-muted-foreground">Use 8 or more characters.</p>}
               </div>
               {error && (
-                <p role="alert" className="animate-fade-in rounded-xl bg-destructive/10 px-3 py-2.5 text-sm font-medium text-destructive">{error}</p>
+                <p key={error} role="alert" className="anim-shake rounded-xl bg-destructive/10 px-3 py-2.5 text-sm font-medium text-destructive">{error}</p>
               )}
               <Button type="submit" size="lg" className="w-full" loading={loading}>
                 {loading ? "Creating account…" : "Create Account"}

@@ -320,3 +320,33 @@
 .tx .shade{background:linear-gradient(180deg,rgba(15,20,27,.9),rgba(15,20,27,.7))}}
 @media(prefers-reduced-motion:reduce){.tx .slide svg,.tx .slide{animation:none!important}
 .tx .tab.on .pb i{width:100%}}
+
+/* ---- Photo cards (violation tiles + how-it-works steps) ---- */
+.tx .tile,.tx .step{position:relative;overflow:hidden;isolation:isolate;color:#fff;background:#0F141B;border:0}
+.tx .tile{min-height:200px;padding:18px}
+.tx .tile::before,.tx .step::after{content:"";position:absolute;inset:0;z-index:-2;background:var(--img) var(--pos,center)/cover no-repeat;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+.tx .tile::after,.tx .step::before{z-index:-1}
+.tx .tile::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,20,27,.12) 0%,rgba(15,20,27,.35) 45%,rgba(15,20,27,.9) 100%);transition:opacity .3s}
+.tx .tile:hover{background:#0F141B;border-color:transparent}
+.tx .tile:hover::before,.tx .step:hover::after{transform:scale(1.08)}
+.tx .tile .ic{display:grid;place-items:center;width:40px;height:40px;font-size:20px;margin-bottom:auto;border-radius:12px;background:rgba(255,255,255,.22);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.3)}
+.tx .tile b{color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.4)}
+.tx .tile em{color:rgba(255,255,255,.82)}
+.tx .tile .sev{margin-top:8px;padding-top:0}
+.tx .tile .minor{color:#7DE0AE}
+.tx .tile .moderate{color:#FFC861}
+.tx .tile .severe{color:#FF8A8E}
+
+.tx .step{min-height:260px;display:flex;flex-direction:column;justify-content:flex-end;padding:22px}
+.tx .step::after{background:var(--img) center/cover no-repeat}
+.tx .step>*{position:relative;z-index:1}
+.tx .step{background-image:none}
+.tx .step:before{position:absolute;top:20px;left:20px;margin:0;z-index:2;box-shadow:0 6px 16px -4px rgba(0,0,0,.5)}
+.tx .step h3,.tx .step p{color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.45)}
+.tx .step p{color:rgba(255,255,255,.86)}
+.tx .step .shade{position:absolute;inset:0;z-index:0;background:linear-gradient(180deg,rgba(15,20,27,.1) 0%,rgba(15,20,27,.45) 50%,rgba(15,20,27,.92) 100%)}
+.tx .credits{margin-top:14px;font-size:12px;opacity:.7}
+.tx .credits summary{cursor:pointer;width:max-content}
+.tx .credits ul{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:3px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:700px){.tx .credits ul{grid-template-columns:1fr}.tx .tile{min-height:170px}}
+.tx{overflow-x:clip}

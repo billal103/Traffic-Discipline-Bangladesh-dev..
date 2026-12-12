@@ -6,6 +6,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { Check } from "lucide-react";
+
+function Tick({ show }: { show: boolean }) {
+  return show ? (
+    <span className="anim-pop absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-white"><Check className="h-3 w-3" strokeWidth={3} /></span>
+  ) : null;
+}
 import type { ReportDraft, ReportMode } from "@/lib/types";
 import type { ViolationCategory } from "@/lib/types";
 import { useLanguage } from "@/lib/i18n/language-context";
@@ -39,10 +46,11 @@ export function StepMode({
   const { t } = useLanguage();
   const r = t.report;
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <button type="button" onClick={() => onChange("anonymous")} className="text-left">
-        <Card className={cn("h-full transition-all hover:border-primary/60", value === "anonymous" && "border-primary ring-2 ring-primary/20")}>
+    <div className="stagger grid gap-4 sm:grid-cols-2">
+      <button type="button" aria-pressed={value === "anonymous"} onClick={() => onChange("anonymous")} className="press text-left">
+        <Card data-active={value === "anonymous"} className="select-card h-full">
           <CardContent className="p-6">
+            <Tick show={value === "anonymous"} />
             <EyeOff className="h-8 w-8 text-primary" />
             <p className="mt-4 font-display text-lg font-bold">{r.modeAnonymousTitle}</p>
             <p className="mt-2 text-sm text-muted-foreground">{r.modeAnonymousBody}</p>
@@ -53,12 +61,13 @@ export function StepMode({
 
       <button
         type="button"
+        aria-pressed={value === "registered"}
         onClick={() => onChange("registered")}
-        className="text-left"
-        disabled={false}
+        className="press text-left"
       >
-        <Card className={cn("h-full transition-all hover:border-primary/60", value === "registered" && "border-primary ring-2 ring-primary/20")}>
+        <Card data-active={value === "registered"} className="select-card h-full">
           <CardContent className="p-6">
+            <Tick show={value === "registered"} />
             <UserCheck className="h-8 w-8 text-primary" />
             <p className="mt-4 font-display text-lg font-bold">{r.modeRegisteredTitle}</p>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -88,7 +97,7 @@ export function StepViolation({
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="stagger grid gap-3 sm:grid-cols-2">
         {categories.map((c) => {
           const Icon = ICONS[c.icon ?? "more-horizontal"] ?? MoreHorizontal;
           const active = draft.categoryId === c.id;
@@ -96,11 +105,13 @@ export function StepViolation({
             <button
               key={c.id}
               type="button"
+              aria-pressed={active}
               onClick={() => onChange({ categoryId: c.id, isIllegalStoppage: c.is_special })}
-              className="text-left"
+              className="press text-left"
             >
-              <Card className={cn("transition-all hover:border-primary/60", active && "border-primary ring-2 ring-primary/20")}>
+              <Card data-active={active} className="select-card">
                 <CardContent className="flex items-start gap-3 p-4">
+                  <Tick show={active} />
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <Icon className="h-[18px] w-[18px]" />
                   </span>
@@ -116,7 +127,7 @@ export function StepViolation({
       </div>
 
       {isSpecial && (
-        <Card className="border-primary/40 bg-primary/[0.03]">
+        <Card className="animate-fade-up border-primary/40 bg-primary/[0.03]">
           <CardContent className="space-y-4 p-5">
             <div className="flex items-center gap-2">
               <Bus className="h-4 w-4 text-primary" />
