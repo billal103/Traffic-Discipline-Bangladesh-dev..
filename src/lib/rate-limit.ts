@@ -11,6 +11,7 @@ type WindowConfig = { limit: number; windowSeconds: number };
 
 const WINDOWS: Record<string, WindowConfig> = {
   report_submit: { limit: 5, windowSeconds: 60 * 60 }, // 5 reports / hour / identity
+  dup_check: { limit: 40, windowSeconds: 60 * 10 },
   evidence_upload: { limit: 20, windowSeconds: 60 * 60 },
   track_lookup: { limit: 15, windowSeconds: 60 * 10 },
   officer_action: { limit: 120, windowSeconds: 60 * 60 }, // generous — guards against a compromised session/script, not normal case work

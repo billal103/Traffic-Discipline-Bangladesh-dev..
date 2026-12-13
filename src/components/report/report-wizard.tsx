@@ -13,7 +13,8 @@ import { LocationPicker } from "@/components/map/location-picker";
 import { StepVehicle, StepDescription } from "./step-vehicle-description";
 import { StepReview } from "./step-review";
 import { ReportSuccess } from "./report-success";
-import { submitReport, attachEvidence } from "@/app/report/actions";
+import { submitReport, attachEvidence, checkDuplicateReport } from "@/app/report/actions";
+import { duplicateMessage } from "@/lib/duplicate-guard";
 import { hashFile } from "@/lib/file-hash";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { ArrowLeft, ArrowRight, Check, Loader2, RotateCcw, ShieldAlert } from "lucide-react";
@@ -44,6 +45,7 @@ export function ReportWizard() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [dupWait, setDupWait] = useState(0);
   const [result, setResult] = useState<{ reportCode: string; trackingToken: string } | null>(null);
 
   useEffect(() => {
@@ -123,6 +125,17 @@ export function ReportWizard() {
     }
   }
 
+  // On the Review step, tell the reporter up front if this vehicle + place
+  // was already reported in the last hour (the server re-checks on submit).
+  useEffect(() => {
+    if (step !== 6) { setDupWait(0); return; }
+    let cancelled = false;
+    checkDuplicateReport({ vehicleRegistration: draft.vehicleRegistration, latitude: draft.latitude, longitude: draft.longitude })
+      .then((r) => { if (!cancelled) setDupWait(r.duplicate ? r.retryAfterMinutes : 0); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [step, draft.vehicleRegistration, draft.latitude, draft.longitude]);
+
   async function handleSubmit() {
     setSubmitting(true);
     setSubmitError(null);
@@ -151,7 +164,8 @@ export function ReportWizard() {
     });
 
     if (!res.ok) {
-      setSubmitError(res.error);
+      if (res.duplicate && res.retryAfterMinutes) setDupWait(res.retryAfterMinutes);
+      setSubmitError(res.duplicate ? null : res.error);
       setSubmitting(false);
       setSubmitMsg(null);
       setShake((n) => n + 1);
@@ -296,6 +310,16 @@ export function ReportWizard() {
         {step === 6 && <StepReview draft={draft} category={selectedCategory} onEdit={goTo} />}
       </div>
 
+      {step === 6 && dupWait > 0 && (
+        <div role="alert" key={`dup-${shake}`} className="anim-shake mt-4 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <span aria-hidden className="mt-0.5 text-base">⚠️</span>
+          <div>
+            <p className="font-semibold">{lang === "bn" ? "এই রিপোর্ট ইতিমধ্যে জমা হয়েছে" : "This vehicle was already reported here"}</p>
+            <p className="mt-0.5">{duplicateMessage(dupWait, lang === "bn" ? "bn" : "en")}</p>
+          </div>
+        </div>
+      )}
+
       {submitError && (
         <p key={shake} role="alert" aria-live="assertive" className="anim-shake mt-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{submitError}</p>
       )}
@@ -317,7 +341,7 @@ export function ReportWizard() {
         </Button>
 
         {isLastStep ? (
-          <Button size="lg" onClick={handleSubmit} loading={submitting}>
+          <Button size="lg" onClick={handleSubmit} loading={submitting} disabled={dupWait > 0}>
             {t.report.submit}
           </Button>
         ) : (

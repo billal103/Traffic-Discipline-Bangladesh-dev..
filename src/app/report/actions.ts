@@ -12,6 +12,7 @@ import {
   isPathForReport,
 } from "@/lib/file-validation";
 import { assignJurisdiction } from "@/lib/jurisdiction/engine";
+import { minutesUntilReportable, rememberReport, duplicateMessage } from "@/lib/duplicate-guard";
 
 const submitSchema = z.object({
   mode: z.enum(["anonymous", "registered"]),
@@ -46,7 +47,7 @@ export type SubmitReportInput = z.infer<typeof submitSchema>;
 
 export type SubmitReportResult =
   | { ok: true; reportId: string; reportCode: string; trackingToken: string }
-  | { ok: false; error: string };
+  | { ok: false; error: string; duplicate?: boolean; retryAfterMinutes?: number };
 
 export async function submitReport(input: SubmitReportInput): Promise<SubmitReportResult> {
   const parsed = submitSchema.safeParse(input);
@@ -93,6 +94,12 @@ export async function submitReport(input: SubmitReportInput): Promise<SubmitRepo
     return { ok: false, error: "You've submitted several reports recently. Please try again in a bit." };
   }
 
+  // One report per vehicle + place per hour, regardless of who files it.
+  const waitMin = await minutesUntilReportable(supabase, data.vehicleRegistration, data.latitude, data.longitude);
+  if (waitMin > 0) {
+    return { ok: false, error: duplicateMessage(waitMin), duplicate: true, retryAfterMinutes: waitMin };
+  }
+
   // Insert via the create_report RPC rather than a direct table insert:
   // reports has a deliberately narrow SELECT policy (no anonymous row is
   // ever readable by an anonymous session), so `insert ... returning`
@@ -134,6 +141,8 @@ export async function submitReport(input: SubmitReportInput): Promise<SubmitRepo
         : "";
     return { ok: false, error: `We couldn't submit your report. Please try again.${detail}` };
   }
+
+  rememberReport(data.vehicleRegistration, data.latitude, data.longitude);
 
   // Jurisdiction routing is best-effort and must never fail the
   // submission itself — assignJurisdiction already catches and logs
@@ -295,4 +304,32 @@ export async function updateOwnReport(
   revalidatePath(`/dashboard/reports/${parsed.data.reportId}`);
   revalidatePath("/dashboard");
   return { ok: true };
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Pre-check used by the Review step so the reporter learns about a
+// duplicate before pressing Submit. submitReport re-checks authoritatively.
+// ─────────────────────────────────────────────────────────────────────
+export async function checkDuplicateReport(input: {
+  vehicleRegistration?: string;
+  latitude: number | null;
+  longitude: number | null;
+}): Promise<{ duplicate: boolean; retryAfterMinutes: number }> {
+  const parsed = z
+    .object({
+      vehicleRegistration: z.string().max(50).optional(),
+      latitude: z.number().min(-90).max(90).nullable(),
+      longitude: z.number().min(-180).max(180).nullable(),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { duplicate: false, retryAfterMinutes: 0 };
+
+  const hdrs = await headers();
+  const ip = hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const rl = await checkRateLimit(`ip:${await hashIp(ip)}`, "dup_check");
+  if (!rl.allowed) return { duplicate: false, retryAfterMinutes: 0 };
+
+  const supabase = await createPublicClient();
+  const minutes = await minutesUntilReportable(supabase, parsed.data.vehicleRegistration, parsed.data.latitude, parsed.data.longitude);
+  return { duplicate: minutes > 0, retryAfterMinutes: minutes };
 }
