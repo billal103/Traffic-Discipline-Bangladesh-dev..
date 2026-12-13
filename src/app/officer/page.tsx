@@ -3,6 +3,7 @@ import { Navbar } from "@/components/site/navbar";
 import { Footer } from "@/components/site/footer";
 import { ReportConsole } from "@/components/officer/report-console";
 import { NotificationBell } from "@/components/officer/notification-bell";
+import { IncomingReports } from "@/components/officer/incoming-reports";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,8 @@ export default async function OfficerDashboard() {
           </div>
           <NotificationBell userId={user!.id} initial={notifications ?? []} />
         </div>
+
+        <IncomingReports />
 
         <ReportConsole newReports={newReports} myReports={myReports} />
       </main>
