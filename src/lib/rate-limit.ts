@@ -11,6 +11,7 @@ type WindowConfig = { limit: number; windowSeconds: number };
 
 const WINDOWS: Record<string, WindowConfig> = {
   report_submit: { limit: 5, windowSeconds: 60 * 60 }, // 5 reports / hour / identity
+  ai_rewrite: { limit: 15, windowSeconds: 60 * 10 },
   dup_check: { limit: 40, windowSeconds: 60 * 10 },
   evidence_upload: { limit: 20, windowSeconds: 60 * 60 },
   track_lookup: { limit: 15, windowSeconds: 60 * 10 },

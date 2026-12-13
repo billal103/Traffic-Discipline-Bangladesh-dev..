@@ -2,7 +2,6 @@
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import type { ReportDraft } from "@/lib/types";
 import { useLanguage } from "@/lib/i18n/language-context";
@@ -11,6 +10,7 @@ import { Check, Info, Loader2, Maximize2, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { VEHICLE_FIELD_KEYS, type VehicleFields } from "@/lib/vehicle-extract/types";
+import { DescriptionField } from "./description-field";
 import { extractBest } from "@/lib/vehicle-extract/auto";
 
 // Photos already scanned automatically, so going Back/Next through the
@@ -95,6 +95,8 @@ export function StepVehicle({
   const rRef = useRef(r);
   rRef.current = r;
 
+  const [plateSuggestion, setPlateSuggestion] = useState("");
+
   const run = useCallback(async (file: File, opts: { onlyEmpty: boolean }) => {
     const labels: Record<keyof VehicleFields, string> = {
       vehicleType: rRef.current.vehicleTypeLabel,
@@ -108,8 +110,10 @@ export function StepVehicle({
     setMessage(null);
     try {
       // Keep the scan visible long enough to read, even when the result is instant.
+      setPlateSuggestion("");
       const [out] = await Promise.all([extractBest(file, setProgress), new Promise((res) => setTimeout(res, 1800))]);
       const cur = draftRef.current;
+      if (!(opts.onlyEmpty && cur.vehicleRegistration?.trim())) setPlateSuggestion(out.plateSuggestion);
       const patch: Partial<ReportDraft> = {};
       const filled: string[] = [];
       for (const k of VEHICLE_FIELD_KEYS) {
@@ -131,7 +135,7 @@ export function StepVehicle({
         setMessage({ kind: "ok", text: [rRef.current.autofillDone.replace("{fields}", filled.join(", ")), ...notes].join(" ") });
       } else if (out.errors.gemini && out.errors.ocr) {
         setMessage({ kind: "error", text: `${rRef.current.autofillFailed}: ${out.errors.gemini}` });
-      } else {
+      } else if (!out.plateSuggestion) {
         setMessage({ kind: "info", text: [rRef.current.autofillNothing, ...notes].join(" ") });
       }
       setScanDone(!(out.errors.gemini && out.errors.ocr));
@@ -164,6 +168,15 @@ export function StepVehicle({
           <div className="space-y-2">
             <Label htmlFor="vehicleRegistration" className="flex items-center gap-2">{r.vehicleRegLabel}{autoKeys.has("vehicleRegistration") && <span className="anim-pop inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"><Sparkles className="h-2.5 w-2.5" /> {bn ? "অটো" : "Auto"}</span>}</Label>
             <Input key={autoKeys.has("vehicleRegistration") ? `f${flash}` : "plain"} id="vehicleRegistration" placeholder={r.vehicleRegPlaceholder} value={draft.vehicleRegistration} className={cn(busy && !draft.vehicleRegistration && "scan-shimmer", autoKeys.has("vehicleRegistration") && "field-flash")} onChange={(e) => { setAutoKeys((prev) => { const n = new Set(prev); n.delete("vehicleRegistration"); return n; }); onChange({ vehicleRegistration: e.target.value }); }} />
+            {plateSuggestion && !draft.vehicleRegistration && (
+              <div role="status" className="space-y-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+                <p>{bn ? "নম্বর প্লেট নিশ্চিত হওয়া যায়নি। ছবির সাথে মিলিয়ে নিন।" : "The number plate could not be confirmed. Check it against the photo."}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono font-semibold">{plateSuggestion}</span>
+                  <button type="button" className="rounded-md border bg-background px-2 py-1 text-xs font-semibold" onClick={() => onChange({ vehicleRegistration: plateSuggestion })}>{bn ? "বসিয়ে ঠিক করুন" : "Use and edit"}</button>
+                </div>
+              </div>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="vehicleColor" className="flex items-center gap-2">{r.vehicleColorLabel}{autoKeys.has("vehicleColor") && <span className="anim-pop inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"><Sparkles className="h-2.5 w-2.5" /> {bn ? "অটো" : "Auto"}</span>}</Label>
@@ -372,17 +385,7 @@ export function StepDescription({
   const isRegistered = draft.mode === "registered";
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        <Label htmlFor="description">{r.whatHappenedLabel}</Label>
-        <Textarea
-          id="description"
-          rows={6}
-          placeholder={r.descPlaceholder}
-          value={draft.description}
-          onChange={(e) => onChange({ description: e.target.value })}
-        />
-        <p className="text-xs text-muted-foreground">{draft.description.length}/2000</p>
-      </div>
+      <DescriptionField value={draft.description} onChange={(description) => onChange({ description })} />
 
       {isRegistered && (
         <Card>
