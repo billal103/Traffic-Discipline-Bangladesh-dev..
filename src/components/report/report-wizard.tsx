@@ -217,7 +217,7 @@ export function ReportWizard() {
   const hint = !canAdvance() ? HINTS[lang === "bn" ? "bn" : "en"][step] : null;
 
   return (
-    <div ref={topRef} className="mx-auto max-w-3xl scroll-mt-24">
+    <div ref={topRef} className="mx-auto max-w-3xl scroll-mt-24 overflow-x-clip">
       <PageHeader kicker={t.tx.reportPage.kicker} title={t.tx.reportPage.title} subtitle={t.tx.reportPage.sub} className="mb-6" />
 
       {restored && (

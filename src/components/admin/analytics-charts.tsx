@@ -4,6 +4,8 @@ import {
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, Tooltip, Legend, CartesianGrid, ResponsiveContainer,
 } from "recharts";
+import { barChartHeight, mergeByName } from "@/lib/chart-data";
+import { useAxisLabelWidth } from "@/lib/use-axis-label-width";
 
 const GRID = "hsl(150 14% 88%)";
 const PRIMARY = "#006A4E";
@@ -23,13 +25,15 @@ export function TrendChart({ data, color = PRIMARY, label }: { data: { label: st
   );
 }
 
-export function DistributionChart({ data }: { data: { name: string; count: number }[] }) {
+export function DistributionChart({ data: rows }: { data: { name: string; count: number }[] }) {
+  const labelWidth = useAxisLabelWidth();
+  const data = mergeByName(rows);
   return (
-    <ResponsiveContainer width="100%" height={280}>
-      <BarChart data={data} layout="vertical" margin={{ left: 24, right: 24 }}>
+    <ResponsiveContainer width="100%" height={barChartHeight(data.length)}>
+      <BarChart data={data} layout="vertical" margin={{ left: 0, right: 24 }}>
         <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={GRID} />
         <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12 }} />
-        <YAxis type="category" dataKey="name" width={170} tick={{ fontSize: 12 }} />
+        <YAxis type="category" dataKey="name" width={labelWidth} interval={0} tick={{ fontSize: 11 }} />
         <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
         <Bar dataKey="count" radius={[0, 4, 4, 0]}>
           {data.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}

@@ -197,3 +197,10 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Leaflet stacks its panes and controls up to z-index 1000; keep that inside
+   the map so it can't paint over the sticky header, menus or dropdowns. */
+.leaflet-container { isolation: isolate; z-index: 0; }
+
+/* Report codes read as one token; let the table scroll instead of wrapping them. */
+td a[href*="/reports/"] { white-space: nowrap; }

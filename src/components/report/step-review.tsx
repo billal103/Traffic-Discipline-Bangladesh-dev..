@@ -59,7 +59,7 @@ export function StepReview({
             <li key={c.label} className="flex items-center gap-2 text-sm">
               {c.ok ? <CheckCircle2 className="h-4 w-4 shrink-0 text-success" /> : <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />}
               <span className={c.ok ? "" : "text-muted-foreground"}>{c.label}</span>
-              {!c.ok && <button type="button" onClick={() => onEdit(c.step)} className="ml-auto text-xs font-semibold text-primary hover:underline">{bn ? "যোগ করুন" : "Add"}</button>}
+              {!c.ok && <button type="button" onClick={() => onEdit(c.step)} className="ml-1 text-xs font-semibold text-primary hover:underline">{bn ? "যোগ করুন" : "Add"}</button>}
             </li>
           ))}
         </ul>

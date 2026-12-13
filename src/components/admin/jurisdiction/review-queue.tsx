@@ -67,7 +67,7 @@ function ResolveRow({ entry, zones, divisions }: { entry: ReviewQueueRow; zones:
 
 export function ReviewQueue({ entries, zones, divisions }: { entries: ReviewQueueRow[]; zones: TrafficZone[]; divisions: TrafficDivision[] }) {
   if (entries.length === 0) {
-    return <p className="rounded-lg border p-8 text-center text-sm text-muted-foreground">Nothing waiting — every report has a zone.</p>;
+    return <p className="rounded-lg border p-8 text-center text-sm text-muted-foreground">Nothing waiting for manual review.</p>;
   }
 
   return (
